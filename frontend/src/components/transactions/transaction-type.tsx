@@ -8,8 +8,8 @@ export function TransactionTypeTag({ type, className }: { type: TransactionType;
   const deposit = type === "DEPOSIT";
   const Icon = deposit ? ArrowDownLeft : ArrowUpRight;
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-medium", deposit ? "text-success" : "text-prune", className)}>
-      <span className={cn("grid size-5 place-items-center rounded-full", deposit ? "bg-success-bg" : "bg-sand")}>
+    <span className={cn("inline-flex items-center gap-1.5 text-[13px] font-medium", deposit ? "text-success" : "text-graphite", className)}>
+      <span className={cn("grid size-5 place-items-center rounded-full", deposit ? "bg-success-bg" : "bg-mist")}>
         <Icon className="size-3" aria-hidden />
       </span>
       {TYPE_LABEL[type]}

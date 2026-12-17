@@ -2,23 +2,44 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createClient, getClient, listClients, updateClient } from "@/lib/clients";
+import { createClient, getClient, getClientWallet, listClients, updateClient, type ClientFilters } from "@/lib/clients";
 import { getDashboard } from "@/lib/dashboard";
-import { createTransaction, getTransaction, listTransactions, type TransactionFilters } from "@/lib/transactions";
-import { getCurrentUser } from "@/lib/users";
-import { getClientWallet } from "@/lib/wallets";
-import type { Client, CreateClientPayload, CreateTransactionPayload, Transaction, UpdateClientPayload } from "@/types/api";
+import { getTransaction, listTransactions, performOperation, type TransactionFilters } from "@/lib/transactions";
+import {
+  createAgent,
+  getAgent,
+  getAgentActivity,
+  getCurrentUser,
+  listAgents,
+  setAgentActive,
+  type AgentFilters,
+} from "@/lib/users";
+import { listWallets, type WalletFilters } from "@/lib/wallets";
+import type {
+  Agent,
+  Client,
+  CreateAgentPayload,
+  CreateClientPayload,
+  OperationPayload,
+  Transaction,
+  TransactionType,
+  UpdateClientPayload,
+} from "@/types/api";
 
 export const qk = {
   me: ["me"] as const,
   dashboard: ["dashboard"] as const,
-  clients: (params: { page: number; search: string; pageSize?: number }) => ["clients", "list", params] as const,
+  clients: (filters: ClientFilters) => ["clients", "list", filters] as const,
   client: (id: string) => ["clients", "detail", id] as const,
-  wallet: (clientId: string) => ["wallets", clientId] as const,
+  wallet: (clientId: string) => ["wallets", "client", clientId] as const,
+  wallets: (filters: WalletFilters) => ["wallets", "list", filters] as const,
   transactions: (filters: TransactionFilters) => ["transactions", "list", filters] as const,
   transaction: (id: string) => ["transactions", "detail", id] as const,
   lastActivity: (clientId: string) => ["transactions", "last", clientId] as const,
-  statement: (clientId: string) => ["transactions", "statement", clientId] as const,
+  statement: (clientId: string, from: string, to: string) => ["transactions", "statement", clientId, from, to] as const,
+  agents: (filters: AgentFilters) => ["agents", "list", filters] as const,
+  agent: (id: string) => ["agents", "detail", id] as const,
+  agentActivity: (id: string) => ["agents", "activity", id] as const,
 };
 
 export function useCurrentUser() {
@@ -29,10 +50,10 @@ export function useDashboard() {
   return useQuery({ queryKey: qk.dashboard, queryFn: getDashboard, refetchInterval: 60_000 });
 }
 
-export function useClients(params: { page: number; search: string; pageSize?: number }, enabled = true) {
+export function useClients(filters: ClientFilters, enabled = true) {
   return useQuery({
-    queryKey: qk.clients(params),
-    queryFn: () => listClients({ page: params.page, search: params.search, page_size: params.pageSize }),
+    queryKey: qk.clients(filters),
+    queryFn: () => listClients(filters),
     placeholderData: keepPreviousData,
     enabled,
   });
@@ -43,7 +64,16 @@ export function useClient(id: string | undefined) {
 }
 
 export function useWallet(clientId: string | undefined) {
-  return useQuery({ queryKey: qk.wallet(clientId ?? ""), queryFn: () => getClientWallet(clientId!), enabled: !!clientId, staleTime: 10_000 });
+  return useQuery({
+    queryKey: qk.wallet(clientId ?? ""),
+    queryFn: () => getClientWallet(clientId!),
+    enabled: !!clientId,
+    staleTime: 10_000,
+  });
+}
+
+export function useWallets(filters: WalletFilters) {
+  return useQuery({ queryKey: qk.wallets(filters), queryFn: () => listWallets(filters), placeholderData: keepPreviousData });
 }
 
 export function useTransactions(filters: TransactionFilters, enabled = true) {
@@ -59,7 +89,7 @@ export function useTransaction(id: string | undefined) {
   return useQuery({ queryKey: qk.transaction(id ?? ""), queryFn: () => getTransaction(id!), enabled: !!id, staleTime: Infinity });
 }
 
-/** Latest transaction visible to the current user for a client (AGENT: their own operations only). */
+/** Latest operation on a client's wallet. */
 export function useLastActivity(clientId: string | undefined) {
   return useQuery({
     queryKey: qk.lastActivity(clientId ?? ""),
@@ -68,10 +98,7 @@ export function useLastActivity(clientId: string | undefined) {
   });
 }
 
-/**
- * Resolves client records for a set of ids (transactions only carry the client UUID).
- * Each id is cached separately and shared with the client detail query.
- */
+/** Resolves client records for ids kept locally (Express recents store ids only). */
 export function useClientsById(ids: string[]) {
   const unique = Array.from(new Set(ids.filter(Boolean)));
   const results = useQueries({
@@ -92,6 +119,7 @@ export function useCreateClient() {
     onSuccess: (client) => {
       qc.setQueryData(qk.client(client.id), client);
       void qc.invalidateQueries({ queryKey: ["clients", "list"] });
+      void qc.invalidateQueries({ queryKey: ["wallets"] });
       void qc.invalidateQueries({ queryKey: qk.dashboard });
     },
   });
@@ -109,15 +137,61 @@ export function useUpdateClient(id: string) {
   });
 }
 
-export function useCreateTransaction() {
+export interface OperationInput {
+  type: TransactionType;
+  payload: OperationPayload;
+  /** One key per confirmed operation: re-sending it can never debit twice. */
+  idempotencyKey: string;
+}
+
+export function usePerformOperation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (payload: CreateTransactionPayload) => createTransaction(payload),
+    mutationFn: ({ type, payload, idempotencyKey }: OperationInput) => performOperation(type, payload, idempotencyKey),
     onSuccess: (tx: Transaction) => {
       qc.setQueryData(qk.transaction(tx.id), tx);
-      void qc.invalidateQueries({ queryKey: qk.wallet(tx.client) });
+      void qc.invalidateQueries({ queryKey: qk.client(tx.client.id) });
+      void qc.invalidateQueries({ queryKey: ["clients", "list"] });
+      void qc.invalidateQueries({ queryKey: ["wallets"] });
       void qc.invalidateQueries({ queryKey: ["transactions"] });
+      void qc.invalidateQueries({ queryKey: ["agents"] });
       void qc.invalidateQueries({ queryKey: qk.dashboard });
+    },
+  });
+}
+
+/* ---------------------------------------------------------------- agents */
+
+export function useAgents(filters: AgentFilters) {
+  return useQuery({ queryKey: qk.agents(filters), queryFn: () => listAgents(filters), placeholderData: keepPreviousData });
+}
+
+export function useAgent(id: string | undefined) {
+  return useQuery({ queryKey: qk.agent(id ?? ""), queryFn: () => getAgent(id!), enabled: !!id });
+}
+
+export function useAgentActivity(id: string | undefined) {
+  return useQuery({ queryKey: qk.agentActivity(id ?? ""), queryFn: () => getAgentActivity(id!), enabled: !!id });
+}
+
+export function useCreateAgent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: CreateAgentPayload) => createAgent(payload),
+    onSuccess: (agent: Agent) => {
+      qc.setQueryData(qk.agent(agent.id), agent);
+      void qc.invalidateQueries({ queryKey: ["agents", "list"] });
+    },
+  });
+}
+
+export function useSetAgentActive() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) => setAgentActive(id, active),
+    onSuccess: (agent: Agent) => {
+      qc.setQueryData(qk.agent(agent.id), agent);
+      void qc.invalidateQueries({ queryKey: ["agents", "list"] });
     },
   });
 }

@@ -1,18 +1,15 @@
 /**
- * AKIBA API contract.
+ * AKIBA API contract — mirrors the Django REST Framework serializers in
+ * `backend/<app>/serializers.py`, served under `/api/v1/`.
+ * The OpenAPI schema is available at `/api/schema/` (Swagger: `/api/docs/`).
  *
- * These types mirror the Django REST Framework serializers of the
- * reference backend (FLUJO, `apps/<app>/serializers`), which the AKIBA backend
- * is expected to expose under `/api/v1/`. See `frontend/docs/API_CONTRACT.md`.
- *
- * DRF serialises `DecimalField` values as strings ("1500.00") and
- * UUID primary keys as strings.
+ * DRF serialises DecimalField values as strings ("1500.00") and UUID keys as strings.
  */
 
 export type UUID = string;
 /** Decimal serialised by DRF, e.g. "1500.00". Never do float maths on it. */
 export type DecimalString = string;
-/** ISO-8601 datetime, e.g. "2026-12-17T09:41:00.123456Z". */
+/** ISO-8601 datetime, e.g. "2026-12-17T09:41:00.123456+00:00". */
 export type ISODateTime = string;
 /** ISO date, e.g. "1990-05-21". */
 export type ISODate = string;
@@ -21,45 +18,41 @@ export type ISODate = string;
 
 export type UserRole = "ADMIN" | "AGENT";
 
-/** `POST /api/v1/auth/login/` → CustomTokenObtainPairSerializer */
+/** users.serializers.UserSerializer — `GET /auth/me/`, `/users/` */
+export interface User {
+  id: UUID;
+  email: string;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  role: UserRole;
+  is_active: boolean;
+  last_login: ISODateTime | null;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+export type CurrentUser = User;
+export type Agent = User;
+
+/** UserSummarySerializer — embedded in clients and transactions. */
+export interface UserSummary {
+  id: UUID;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  email: string;
+  role: UserRole;
+}
+
+/** `POST /auth/login/` */
 export interface LoginResponse {
   access: string;
   refresh: string;
-  user: {
-    id: UUID;
-    email: string;
-    first_name: string;
-    last_name: string;
-    role: UserRole;
-  };
+  user: User;
 }
 
-/** `GET /api/v1/auth/me/` → ProfileSerializer */
-export interface CurrentUser {
-  id: UUID;
-  first_name: string;
-  last_name: string;
-  email: string;
-  role: UserRole;
-  created_at: ISODateTime;
-  updated_at: ISODateTime;
-}
-
-/**
- * Agent administration — NOT exposed by the backend yet.
- * Proposed contract, see docs/API_CONTRACT.md § "Endpoints manquants".
- */
-export interface Agent {
-  id: UUID;
-  first_name: string;
-  last_name: string;
-  email: string;
-  role: UserRole;
-  is_active: boolean;
-  created_at: ISODateTime;
-  updated_at: ISODateTime;
-}
-
+/** `POST /users/` (ADMIN) */
 export interface CreateAgentPayload {
   first_name: string;
   last_name: string;
@@ -68,16 +61,40 @@ export interface CreateAgentPayload {
   role: UserRole;
 }
 
+/** `GET /users/{id}/activity/` (ADMIN) */
+export interface AgentActivity {
+  user_id: UUID;
+  clients_created: number;
+  transactions_count: number;
+  deposits_count: number;
+  withdrawals_count: number;
+  deposits_total: DecimalString;
+  withdrawals_total: DecimalString;
+  today_transactions: number;
+  today_deposits: DecimalString;
+  today_withdrawals: DecimalString;
+  last_transaction_at: ISODateTime | null;
+  last_login: ISODateTime | null;
+  daily_activity: DailyActivity[];
+}
+
 /* -------------------------------------------------------------- clients */
 
 export type Gender = "MALE" | "FEMALE";
 export type IdentityDocumentType = "NATIONAL_ID" | "PASSPORT";
 
-/** ClientSerializer */
+export interface WalletSummary {
+  id: UUID;
+  balance: DecimalString;
+  updated_at: ISODateTime;
+}
+
+/** clients.serializers.ClientSerializer */
 export interface Client {
   id: UUID;
   first_name: string;
   last_name: string;
+  full_name: string;
   gender: Gender;
   birth_date: ISODate;
   phone_number: string;
@@ -86,10 +103,20 @@ export interface Client {
   identity_document_type: IdentityDocumentType;
   identity_document_number: string;
   is_active: boolean;
-  /** UUID of the user who created the client. */
-  created_by: UUID;
+  created_by: UserSummary;
+  wallet: WalletSummary;
   created_at: ISODateTime;
   updated_at: ISODateTime;
+}
+
+/** ClientSummarySerializer — embedded in wallets and transactions. */
+export interface ClientSummary {
+  id: UUID;
+  first_name: string;
+  last_name: string;
+  full_name: string;
+  phone_number: string;
+  is_active: boolean;
 }
 
 export interface CreateClientPayload {
@@ -104,11 +131,7 @@ export interface CreateClientPayload {
   identity_document_number: string;
 }
 
-/**
- * Fields Django lets us PATCH. `gender`, `birth_date`,
- * `identity_document_type` and `identity_document_number`
- * are rejected after creation by ClientSerializer.validate().
- */
+/** Fields the API accepts on PATCH. Identity fields are refused after creation. */
 export interface UpdateClientPayload {
   first_name?: string;
   last_name?: string;
@@ -127,10 +150,10 @@ export const IMMUTABLE_CLIENT_FIELDS = [
 
 /* -------------------------------------------------------------- wallets */
 
-/** `GET /api/v1/wallets/{client_id}/` → WalletSerializer */
+/** wallets.serializers.WalletSerializer — `GET /wallets/`, `/clients/{id}/wallet/` */
 export interface Wallet {
   id: UUID;
-  client: UUID;
+  client: ClientSummary;
   balance: DecimalString;
   created_at: ISODateTime;
   updated_at: ISODateTime;
@@ -140,34 +163,53 @@ export interface Wallet {
 
 export type TransactionType = "DEPOSIT" | "WITHDRAWAL";
 
-/** TransactionSerializer */
+/** transactions.serializers.TransactionSerializer */
 export interface Transaction {
   id: UUID;
-  wallet: UUID;
-  client: UUID;
+  reference: string;
   transaction_type: TransactionType;
   amount: DecimalString;
-  /** UUID of the user who performed the operation. */
-  performed_by: UUID;
+  balance_before: DecimalString;
+  balance_after: DecimalString;
+  client: ClientSummary;
+  wallet: UUID;
+  performed_by: UserSummary;
   created_at: ISODateTime;
 }
 
-/** `POST /api/v1/transactions/create/` */
-export interface CreateTransactionPayload {
-  client: UUID;
-  transaction_type: TransactionType;
+/** `POST /transactions/deposit/` and `/transactions/withdraw/` */
+export interface OperationPayload {
+  client_id: UUID;
   amount: DecimalString;
 }
 
 /* ------------------------------------------------------------ dashboard */
 
-/** `GET /api/v1/dashboard/` → DashboardSerializer */
+export interface DailyActivity {
+  date: ISODate;
+  deposits: DecimalString;
+  withdrawals: DecimalString;
+  count: number;
+}
+
+/** `GET /dashboard/` — global for ADMIN, the agent's portfolio for AGENT. */
 export interface DashboardData {
+  scope: "global" | "agent";
+  generated_at: ISODateTime;
+  business_date: ISODate;
   total_clients: number;
+  active_clients: number;
   total_wallets: number;
   total_balance: DecimalString;
+  total_transactions: number;
+  total_deposits: DecimalString;
+  total_withdrawals: DecimalString;
   today_deposits: DecimalString;
   today_withdrawals: DecimalString;
+  today_deposits_count: number;
+  today_withdrawals_count: number;
+  today_transactions: number;
+  daily_activity: DailyActivity[];
   recent_clients: Client[];
   recent_transactions: Transaction[];
 }

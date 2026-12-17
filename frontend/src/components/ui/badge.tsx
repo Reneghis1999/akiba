@@ -1,15 +1,15 @@
 import { cn } from "@/lib/cn";
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "prune" | "signal";
+type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "graphite" | "emerald";
 
 const tones: Record<Tone, string> = {
-  neutral: "bg-sand-light text-ink-muted border-line",
+  neutral: "bg-canvas text-ink-muted border-line",
   success: "bg-success-bg text-success border-success/20",
   warning: "bg-warning-bg text-warning border-warning/20",
   danger: "bg-danger-bg text-danger border-danger/20",
   info: "bg-info-bg text-info border-info/20",
-  prune: "bg-prune text-warm-white border-prune",
-  signal: "bg-signal/10 text-signal-hover border-signal/25",
+  graphite: "bg-graphite text-paper border-graphite",
+  emerald: "bg-emerald/10 text-emerald-deep border-emerald/25",
 };
 
 export function Badge({ tone = "neutral", dot, className, children }: { tone?: Tone; dot?: boolean; className?: string; children: React.ReactNode }) {

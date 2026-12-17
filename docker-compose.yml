@@ -1,22 +1,26 @@
+# AKIBA — local stack: PostgreSQL + Django API + Next.js.
+#   docker compose up --build                     development (hot reload)
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#                                                 production-like (gunicorn, Next standalone)
+# The browser only talks to the frontend (http://localhost:3000). The frontend server reaches
+# Django on the internal network as http://backend:8000; that name is never sent to the browser.
+
 services:
   db:
     image: postgres:16-alpine
     container_name: akiba-db
     restart: unless-stopped
-
     environment:
-      POSTGRES_DB: akiba
-      POSTGRES_USER: akiba
-      POSTGRES_PASSWORD: akiba
-
+      POSTGRES_DB: ${POSTGRES_DB:-akiba}
+      POSTGRES_USER: ${POSTGRES_USER:-akiba}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-akiba}
     ports:
-      - "5432:5432"
-
+      - "${POSTGRES_PUBLISHED_PORT:-5432}:5432"
     volumes:
       - akiba_postgres_data:/var/lib/postgresql/data
-
+    networks: [akiba]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U akiba -d akiba"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -25,26 +29,60 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-
     container_name: akiba-backend
     restart: unless-stopped
-
     env_file:
-      - ./backend/.env
-
+      - path: ./backend/.env
+        required: false
     environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      POSTGRES_DB: ${POSTGRES_DB:-akiba}
+      POSTGRES_USER: ${POSTGRES_USER:-akiba}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-akiba}
       POSTGRES_HOST: db
-
+      POSTGRES_PORT: "5432"
+      DJANGO_COLLECTSTATIC: "0"
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
     volumes:
       - ./backend:/app
-
     ports:
-      - "8000:8000"
-
+      - "${BACKEND_PUBLISHED_PORT:-8000}:8000"
+    networks: [akiba]
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=4).status == 200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 6
 
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    container_name: akiba-frontend
+    restart: unless-stopped
+    environment:
+      AKIBA_API_URL: http://backend:8000
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    ports:
+      - "${FRONTEND_PUBLISHED_PORT:-3000}:3000"
+    networks: [akiba]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+networks:
+  akiba:
 
 volumes:
   akiba_postgres_data:

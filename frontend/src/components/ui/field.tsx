@@ -4,9 +4,9 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 const control =
-  "w-full rounded-[var(--radius-sm)] border bg-warm-white px-3 text-[15px] text-ink placeholder:text-ink-muted/70 " +
-  "transition-colors outline-none focus:border-prune focus:ring-2 focus:ring-prune/15 " +
-  "disabled:cursor-not-allowed disabled:bg-sand-light disabled:text-ink-muted";
+  "w-full rounded-[var(--radius-sm)] border bg-paper px-3 text-[15px] text-ink placeholder:text-ink-muted/70 " +
+  "transition-colors outline-none focus:border-graphite focus:ring-2 focus:ring-graphite/15 " +
+  "disabled:cursor-not-allowed disabled:bg-canvas disabled:text-ink-muted";
 
 export function controlClass(invalid?: boolean, className?: string) {
   return cn(control, invalid ? "border-danger/70 focus:border-danger focus:ring-danger/15" : "border-line", className);
@@ -73,9 +73,9 @@ export function Field({
     <div className={cn("flex flex-col gap-1.5", className)}>
       <label htmlFor={id} className="flex items-center gap-1.5 text-[13px] font-medium text-ink">
         {label}
-        {required && <span className="text-signal" aria-hidden>*</span>}
+        {required && <span className="text-danger" aria-hidden>*</span>}
         {locked && (
-          <span className="rounded-[3px] bg-sand px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-prune">
+          <span className="rounded-[3px] bg-mist px-1.5 py-px text-[10px] font-semibold uppercase tracking-wider text-graphite">
             verrouillé
           </span>
         )}

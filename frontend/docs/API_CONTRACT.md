@@ -1,83 +1,36 @@
-# AKIBA — contrat API frontend ↔ Django
+# AKIBA — écrans ↔ API
 
-## 1. État du backend AKIBA (audit du 17/12/2026)
+Toutes les routes sont préfixées par `/api/v1/` côté Django et appelées par le navigateur via
+le proxy Next.js `/api/backend/…`. Le schéma OpenAPI de référence est servi par Django
+(`/api/schema/`, Swagger sur `/api/docs/`).
 
-Le dossier `backend/` du dépôt contient un projet Django 6 configuré (DRF, SimpleJWT,
-django-cors-headers, drf-spectacular, PostgreSQL) **mais aucune application métier** :
-pas de modèle, pas de serializer, pas de vue. `config/urls.py` n'expose que `/admin/`.
-
-Le frontend est donc raccordé au **contrat cible** du backend de référence FLUJO
-(`Reneghis1999/flujo-wallet`, dossier `backend/apps/`), dont AKIBA est le successeur.
-Tant que ces routes n'existent pas côté AKIBA, chaque écran affiche l'état
-« Endpoint backend manquant » (code `endpoint_unavailable`) : aucune donnée n'est simulée.
-
-## 2. Architecture d'appel
-
-```
-Navigateur ──► /api/session            (Next.js route handler : login / logout)
-           ──► /api/backend/<chemin>   (Next.js route handler : proxy authentifié)
-                    │  ajoute Authorization: Bearer <access> depuis un cookie httpOnly
-                    │  rafraîchit le jeton (POST /auth/refresh/) sur 401 puis rejoue
-                    ▼
-              AKIBA_API_URL/api/v1/<chemin>/
-```
-
-* Les jetons JWT ne sont jamais lisibles par le JavaScript (cookies `akiba_access`,
-  `akiba_refresh`, `httpOnly`, `SameSite=Lax`, `Secure` en production).
-* Le backend n'a donc pas besoin d'autoriser le domaine Vercel en CORS : les appels
-  partent du serveur Next.js.
-* Racines autorisées par le proxy : `auth/me`, `clients`, `wallets`, `transactions`,
-  `dashboard`, `users`. Méthodes : GET, POST, PATCH (pas de DELETE).
-
-## 3. Tableau de correspondance
-
-| Fonctionnalité | Endpoint (contrat cible) | Payload | Réponse | Écran |
-|---|---|---|---|---|
-| Login | `POST /api/v1/auth/login/` | `{email, password}` | `{access, refresh, user{id,email,first_name,last_name,role}}` | `/login` |
-| Refresh | `POST /api/v1/auth/refresh/` | `{refresh}` | `{access, refresh}` (rotation) | BFF |
-| Me | `GET /api/v1/auth/me/` | — | `{id, first_name, last_name, email, role, created_at, updated_at}` | shell, `/dashboard/profile` |
-| Liste clients | `GET /api/v1/clients/?page=&page_size=&search=` | — | `Paginated<Client>` | `/dashboard/clients` |
-| Création client | `POST /api/v1/clients/` | `{first_name, last_name, gender, birth_date, phone_number, email\|null, address, identity_document_type, identity_document_number}` | `Client` (wallet créé à 0) | `/dashboard/clients/new` |
-| Détail client | `GET /api/v1/clients/{id}/` | — | `Client` | `/dashboard/clients/[id]` |
-| Modification | `PATCH /api/v1/clients/{id}/` | `{first_name?, last_name?, phone_number?, email?, address?, is_active?}` | `Client` | `/dashboard/clients/[id]/edit` |
-| Wallet | `GET /api/v1/wallets/{client_id}/` | — | `{id, client, balance, created_at, updated_at}` | fiche client, Express |
-| Transactions | `GET /api/v1/transactions/?page=&page_size=&type=&client=` | — | `Paginated<Transaction>` | `/dashboard/transactions` |
-| Dépôt / retrait | `POST /api/v1/transactions/create/` | `{client, transaction_type, amount}` | `Transaction` (201) | `/dashboard/transactions/new`, Express |
-| Détail transaction | `GET /api/v1/transactions/{id}/` | — | `Transaction` | `/dashboard/transactions/[id]`, reçu |
-| Dashboard | `GET /api/v1/dashboard/` | — | `{total_clients, total_wallets, total_balance, today_deposits, today_withdrawals, recent_clients[], recent_transactions[]}` | `/dashboard` |
-| Agents | **absent** | — | — | `/dashboard/agents` (état « endpoints manquants ») |
-
-`Client`, `Wallet`, `Transaction` : voir `src/types/api.ts` (copie exacte des serializers).
-Montants : chaînes décimales DRF (`"1500.00"`), traitées en centimes `bigint` côté frontend.
-
-## 4. Anomalie constatée dans le backend de référence
-
-Testé de bout en bout contre une copie locale de FLUJO :
-
-* **`POST /transactions/create/` renvoie 500.** `TransactionSerializer` déclare `client`
-  dans `read_only_fields` ; la valeur envoyée est ignorée et la vue lève
-  `KeyError: 'client'`. Correctif : retirer `client` de `read_only_fields` (le champ devient
-  un `PrimaryKeyRelatedField` écrivable). Avec ce correctif appliqué localement, tout le
-  parcours dépôt / retrait / reçu / relevé fonctionne.
-* `GET /dashboard/` ne filtre pas par rôle : un AGENT reçoit les totaux de toute la plateforme.
-* `BLACKLIST_AFTER_ROTATION=True` sans l'app `rest_framework_simplejwt.token_blacklist` :
-  la rotation n'invalide pas les anciens refresh tokens.
-
-## 5. Endpoints / champs manquants pour couvrir toutes les fonctionnalités
-
-| Besoin | Proposition | Utilisé par |
+| Écran | Endpoint(s) | Rôle |
 |---|---|---|
-| Gestion des agents | `GET/POST /api/v1/users/`, `GET/PATCH /api/v1/users/{id}/` (`is_active`), ADMIN | `src/lib/users.ts`, `/dashboard/agents` |
-| Nom de l'agent sur les opérations | `performed_by_name` (ou objet imbriqué) dans `TransactionSerializer` | listes, reçus |
-| Nom du client sur les opérations | `client_name`, `client_phone` dans `TransactionSerializer` (évite un appel par client) | listes, dashboard |
-| Solde avant / après | `balance_before`, `balance_after` enregistrés à la création de la transaction | reçus, relevés |
-| Filtre par période | `created_after`, `created_before` sur `/transactions/` | journal, relevés |
-| Filtre par agent | `performed_by` sur `/transactions/` (ADMIN) | journal, activité agent |
-| Filtre statut client | `is_active` sur `/clients/` | liste clients |
-| Soldes d'ouverture / clôture | `GET /api/v1/wallets/{client_id}/statement/?from=&to=` → `{opening_balance, closing_balance, ...}` | relevés |
-| Déconnexion serveur | `POST /api/v1/auth/logout/` (blacklist du refresh) | logout |
-| Idempotence | en-tête `Idempotency-Key` sur `/transactions/create/` | protection double soumission réseau |
+| Connexion | `POST auth/login/` · `POST auth/refresh/` · `POST auth/logout/` | public / tous |
+| Profil, shell | `GET auth/me/` | tous |
+| Vue d'ensemble | `GET dashboard/` | ADMIN : global · AGENT : ses clients |
+| Clients (liste) | `GET clients/?search=&is_active=&gender=&created_by=&ordering=&page=` | `created_by` ADMIN seulement |
+| Client (création) | `POST clients/` — wallet ouvert à 0 dans la même transaction SQL | tous |
+| Client (fiche, édition) | `GET/PATCH clients/{id}/` — identité et pièce non modifiables | tous (périmètre) |
+| Wallet d'un client | `GET clients/{id}/wallet/` | tous (périmètre) |
+| Wallets | `GET wallets/?search=&ordering=` (lecture seule) | tous (périmètre) |
+| Transactions | `GET transactions/?search=&type=&client=&performed_by=&created_after=&created_before=` | `performed_by` ADMIN seulement |
+| Dépôt / retrait | `POST transactions/deposit/` · `POST transactions/withdraw/` `{client_id, amount}` + en-tête `Idempotency-Key` | tous (périmètre) |
+| Reçu, détail | `GET transactions/{id}/` | tous (périmètre) |
+| Agents | `GET/POST users/` · `GET users/{id}/` · `POST users/{id}/activate|deactivate/` · `GET users/{id}/activity/` | ADMIN |
 
-Le relevé actuel charge **toutes** les pages de `/transactions/?client=` (page_size 100)
-avant tout calcul et refuse de s'afficher si le nombre chargé diffère de `count`.
-Pour un AGENT, l'API ne renvoie que ses propres opérations : le relevé le signale.
+## Erreurs métier
+
+Les refus métier portent un `code` stable dans le corps JSON, utilisé par l'interface :
+
+| Code | HTTP | Sens |
+|---|---|---|
+| `insufficient_funds` | 400 | retrait supérieur au solde ; rien n'est écrit |
+| `client_inactive` | 400 | opération sur un client désactivé |
+| `idempotency_conflict` | 409 | même clé réutilisée pour une autre opération |
+| `duplicate_client` | 409 | téléphone ou numéro de pièce déjà enregistré |
+| `self_deactivation` / `last_admin` | 400 | désactivation refusée |
+| `user_inactive` | 401 | compte désactivé au moment du refresh |
+
+Une opération rejouée avec la même clé renvoie la transaction d'origine (200) et l'en-tête
+`Idempotent-Replayed: true`.

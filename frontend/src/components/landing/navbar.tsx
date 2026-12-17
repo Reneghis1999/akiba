@@ -17,14 +17,14 @@ const links = [
 export function Navbar() {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-sand-light/90 backdrop-blur-[2px]">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur-[2px]">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center gap-8 px-5 md:px-8">
         <Link href="/" aria-label="AKIBA — accueil">
           <Logo />
         </Link>
         <nav aria-label="Navigation principale" className="hidden items-center gap-7 md:flex">
           {links.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm text-ink-muted transition-colors hover:text-prune">
+            <a key={l.href} href={l.href} className="text-sm text-ink-muted transition-colors hover:text-graphite">
               {l.label}
             </a>
           ))}
@@ -35,7 +35,7 @@ export function Navbar() {
           </ButtonLink>
         </div>
         <button
-          className="ml-auto rounded p-2 text-prune md:hidden"
+          className="ml-auto rounded p-2 text-graphite md:hidden"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="mobile-nav"
@@ -45,7 +45,7 @@ export function Navbar() {
         </button>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Navigation mobile" className="border-t border-line bg-warm-white px-5 pb-5 md:hidden">
+        <nav id="mobile-nav" aria-label="Navigation mobile" className="border-t border-line bg-paper px-5 pb-5 md:hidden">
           {links.map((l) => (
             <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="block border-b border-line py-3.5 text-[15px] text-ink">
               {l.label}

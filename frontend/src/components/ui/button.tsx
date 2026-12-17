@@ -4,21 +4,21 @@ import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "prune" | "outline" | "ghost" | "danger" | "inverse";
+type Variant = "primary" | "graphite" | "outline" | "ghost" | "danger" | "inverse";
 type Size = "sm" | "md" | "lg";
 
 const base =
   "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors duration-150 " +
   "disabled:pointer-events-none disabled:opacity-45 select-none rounded-[var(--radius-sm)] " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal";
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-signal text-warm-white hover:bg-signal-hover",
-  prune: "bg-prune text-warm-white hover:bg-prune-deep",
-  outline: "border border-line bg-warm-white text-ink hover:border-prune/40 hover:bg-sand-light",
-  ghost: "text-ink hover:bg-sand/60",
+  primary: "bg-emerald text-paper hover:bg-emerald-deep",
+  graphite: "bg-graphite text-paper hover:bg-night",
+  outline: "border border-line bg-paper text-ink hover:border-graphite/40 hover:bg-canvas",
+  ghost: "text-ink hover:bg-mist/60",
   danger: "border border-danger/30 bg-danger-bg text-danger hover:border-danger/60",
-  inverse: "bg-warm-white text-prune-deep hover:bg-sand",
+  inverse: "bg-paper text-night hover:bg-mist",
 };
 
 const sizes: Record<Size, string> = {

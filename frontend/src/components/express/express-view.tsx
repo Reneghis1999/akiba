@@ -30,13 +30,13 @@ function ResultRow({ client, active, onSelect, meta }: { client: Client; active:
       aria-pressed={active}
       className={cn(
         "flex w-full items-center gap-3 rounded-[6px] px-3 py-2.5 text-left transition-colors",
-        active ? "bg-prune text-warm-white" : "hover:bg-warm-white",
+        active ? "bg-graphite text-paper" : "hover:bg-paper",
       )}
     >
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", active ? "bg-sand text-prune-deep" : "bg-sand text-prune-deep")}>{initials(client)}</span>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", active ? "bg-mist text-night" : "bg-mist text-night")}>{initials(client)}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-medium">{fullName(client)}</span>
-        <span className={cn("block truncate text-[12.5px] tabular", active ? "text-sand/75" : "text-ink-muted")}>{client.phone_number}</span>
+        <span className={cn("block truncate text-[12.5px] tabular", active ? "text-mist/75" : "text-ink-muted")}>{client.phone_number}</span>
       </span>
       {meta}
       {!client.is_active && !active && <StatusBadge active={false} />}
@@ -55,7 +55,7 @@ function RecentList({ entries, selected, onSelect, onRemove }: { entries: Recent
           return (
             <li key={e.id} className="flex items-center justify-between px-3 py-2 text-[12.5px] text-ink-muted">
               Client inaccessible
-              <button onClick={() => onRemove(e.id)} className="rounded p-1 hover:bg-sand/60" aria-label="Retirer de l'historique"><X className="size-3.5" /></button>
+              <button onClick={() => onRemove(e.id)} className="rounded p-1 hover:bg-mist/60" aria-label="Retirer de l'historique"><X className="size-3.5" /></button>
             </li>
           );
         }
@@ -74,9 +74,9 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
   const wallet = useWallet(client.id);
   const last = useLastActivity(client.id);
   return (
-    <div className="overflow-hidden rounded-[10px] border border-line bg-warm-white">
+    <div className="overflow-hidden rounded-[10px] border border-line bg-paper">
       <div className="flex items-start gap-4 border-b border-line p-5 md:p-6">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-prune font-display text-[18px] font-bold text-warm-white">{initials(client)}</span>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-graphite font-display text-[18px] font-bold text-paper">{initials(client)}</span>
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 text-[24px] leading-tight font-semibold text-ink">
             {fullName(client)} {!client.is_active && <StatusBadge active={false} />}
@@ -84,7 +84,7 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
           <p className="mt-1 text-[14px] text-ink-muted tabular">{client.phone_number}</p>
           <p className="mt-0.5 font-mono text-[11.5px] break-all text-ink-muted">{client.id}</p>
         </div>
-        <button onClick={onClose} className="rounded p-1.5 text-ink-muted hover:bg-sand-light hover:text-ink" aria-label="Fermer la fiche (Échap)">
+        <button onClick={onClose} className="rounded p-1.5 text-ink-muted hover:bg-canvas hover:text-ink" aria-label="Fermer la fiche (Échap)">
           <X className="size-5" />
         </button>
       </div>
@@ -96,7 +96,7 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
             {wallet.isError ? (
               <ErrorState error={wallet.error} compact onRetry={() => wallet.refetch()} />
             ) : wallet.data ? (
-              <Amount value={wallet.data.balance} className="font-display text-[34px] leading-none font-bold text-prune-deep" />
+              <Amount value={wallet.data.balance} className="font-display text-[34px] leading-none font-bold text-night" />
             ) : (
               <Skeleton className="h-9 w-40" />
             )}
@@ -121,19 +121,19 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 border-t border-line bg-sand-light/60 p-4">
-        <button onClick={() => onOperate("DEPOSIT")} className="group flex items-center justify-between rounded-[8px] bg-signal px-4 py-4 text-left text-warm-white transition-colors hover:bg-signal-hover">
+      <div className="grid grid-cols-2 gap-2 border-t border-line bg-canvas/60 p-4">
+        <button onClick={() => onOperate("DEPOSIT")} className="group flex items-center justify-between rounded-[8px] bg-emerald px-4 py-4 text-left text-paper transition-colors hover:bg-emerald-deep">
           <span className="flex items-center gap-2.5 font-semibold"><ArrowDownLeft className="size-5" aria-hidden />Dépôt</span>
           <kbd className="rounded border border-white/30 px-1.5 font-mono text-[11px] text-white/80">D</kbd>
         </button>
-        <button onClick={() => onOperate("WITHDRAWAL")} className="group flex items-center justify-between rounded-[8px] bg-prune px-4 py-4 text-left text-warm-white transition-colors hover:bg-prune-deep">
+        <button onClick={() => onOperate("WITHDRAWAL")} className="group flex items-center justify-between rounded-[8px] bg-graphite px-4 py-4 text-left text-paper transition-colors hover:bg-night">
           <span className="flex items-center gap-2.5 font-semibold"><ArrowUpRight className="size-5" aria-hidden />Retrait</span>
           <kbd className="rounded border border-white/30 px-1.5 font-mono text-[11px] text-white/80">R</kbd>
         </button>
       </div>
       <div className="flex justify-between gap-3 px-5 py-3 text-[12.5px]">
-        <Link href={`/dashboard/clients/${client.id}`} className="font-medium text-prune hover:underline">Fiche complète</Link>
-        <Link href={`/dashboard/clients/${client.id}/statement`} className="font-medium text-prune hover:underline">Relevé</Link>
+        <Link href={`/dashboard/clients/${client.id}`} className="font-medium text-graphite hover:underline">Fiche complète</Link>
+        <Link href={`/dashboard/clients/${client.id}/statement`} className="font-medium text-graphite hover:underline">Relevé</Link>
       </div>
     </div>
   );
@@ -148,7 +148,7 @@ export function ExpressView() {
   const [search, setSearch] = useState("");
   const debounced = useDebounced(search.trim(), 200);
   const searching = debounced.length >= 2;
-  const results = useClients({ page: 1, search: debounced, pageSize: 10 }, searching);
+  const results = useClients({ page: 1, search: debounced, page_size: 10 }, searching);
   const selected = useClient(selectedId);
   const recent = useSyncExternalStore(subscribeRecent, getRecentSnapshot, getRecentServerSnapshot);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -183,15 +183,15 @@ export function ExpressView() {
 
   return (
     <div>
-      <header className="mb-7 flex flex-col gap-4 rounded-[10px] bg-prune-deep px-5 py-5 text-warm-white md:flex-row md:items-center md:justify-between md:px-7">
+      <header className="mb-7 flex flex-col gap-4 rounded-[10px] bg-night px-5 py-5 text-paper md:flex-row md:items-center md:justify-between md:px-7">
         <div className="flex items-center gap-4">
-          <span className="grid size-11 place-items-center rounded-[8px] bg-signal"><Zap className="size-5" aria-hidden /></span>
+          <span className="grid size-11 place-items-center rounded-[8px] bg-emerald"><Zap className="size-5" aria-hidden /></span>
           <div>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-sand/60">Mode opérateur</p>
+            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-mist/60">Mode opérateur</p>
             <h1 className="text-[26px] leading-tight font-semibold">AKIBA Express</h1>
           </div>
         </div>
-        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-sand/70" aria-label="Raccourcis clavier">
+        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-mist/70" aria-label="Raccourcis clavier">
           <li><kbd className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]"><Command className="size-2.5" aria-hidden />K</kbd>recherche globale</li>
           <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">/</kbd>rechercher ici</li>
           <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">D</kbd>dépôt</li>
@@ -258,7 +258,7 @@ export function ExpressView() {
         <section aria-label="Client sélectionné" className="lg:col-span-7">
           {!selectedId ? (
             <div className="flex h-full min-h-72 flex-col justify-center rounded-[10px] border border-dashed border-line p-8">
-              <p className="font-display text-[22px] font-semibold text-prune-deep">Prêt pour le guichet.</p>
+              <p className="font-display text-[22px] font-semibold text-night">Prêt pour le guichet.</p>
               <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-muted">
                 Retrouvez un client, vérifiez son solde, lancez un dépôt ou un retrait. Chaque opération passe par un récapitulatif et une confirmation.
               </p>
@@ -269,7 +269,7 @@ export function ExpressView() {
             <ErrorState error={selected.error} onRetry={() => selected.refetch()} />
           ) : operation ? (
             <div>
-              <button onClick={() => set({ op: null })} className="mb-3 text-[13px] font-medium text-prune hover:underline">← Retour à la fiche express</button>
+              <button onClick={() => set({ op: null })} className="mb-3 text-[13px] font-medium text-graphite hover:underline">← Retour à la fiche express</button>
               <OperationFlow
                 key={`${selected.data.id}-${operation}`}
                 client={selected.data}
@@ -281,7 +281,7 @@ export function ExpressView() {
             </div>
           ) : (
             <>
-              <button onClick={close} className="mb-3 text-[13px] font-medium text-prune hover:underline lg:hidden">← Recherche</button>
+              <button onClick={close} className="mb-3 text-[13px] font-medium text-graphite hover:underline lg:hidden">← Recherche</button>
               <SelectedClient client={selected.data} onOperate={(t) => set({ op: t })} onClose={close} />
             </>
           )}

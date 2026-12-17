@@ -1,7 +1,9 @@
 Django==6.0.7
-djangorestframework
-djangorestframework-simplejwt
-psycopg[binary]
-django-cors-headers
-drf-spectacular
-python-dotenv
+djangorestframework==3.18.3
+djangorestframework-simplejwt==5.5.1
+drf-spectacular==0.30.0
+django-cors-headers==4.9.0
+psycopg[binary]==3.3.10
+python-dotenv==1.2.4
+gunicorn==23.0.0
+whitenoise==6.12.0

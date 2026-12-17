@@ -42,34 +42,38 @@ src/
     login/                   connexion
     dashboard/               espace protégé (layout + shell)
       clients/ wallets… transactions/ express/ receipts/ agents/ profile/
-    api/session/route.ts     login / logout (pose et efface les cookies httpOnly)
-    api/backend/[...path]/   proxy authentifié vers Django (refresh automatique)
+    api/session/route.ts     login / logout (pose et efface les cookies httpOnly, révoque le refresh)
+    api/session/refresh/     renouvellement unique et partagé du jeton d'accès
+    api/backend/[...path]/   proxy authentifié vers Django (CSRF, délai, Idempotency-Key)
   proxy.ts                   redirection des routes protégées sans session
   components/                ui/, layout/, landing/, clients/, transactions/, documents/…
   hooks/queries.ts           requêtes et mutations TanStack Query
   lib/                       client API, montants exacts (centimes bigint), CSV, PDF
   types/api.ts               contrat TypeScript calqué sur les serializers
-docs/API_CONTRACT.md         correspondance écrans ↔ endpoints, manques du backend
+docs/API_CONTRACT.md         correspondance écrans ↔ endpoints Django
 ```
 
-* **Sessions** : le navigateur ne voit jamais les JWT. Login → cookies `httpOnly`
-  `akiba_access` (30 min) et `akiba_refresh` (1 jour). Le proxy rafraîchit l'accès et
-  efface la session si le refresh échoue.
-* **Rôles** : `ADMIN` voit tout, dont *Agents* ; `AGENT` voit ses opérations. Le backend
-  reste la seule autorité : l'interface masque, l'API refuse.
+* **Sessions** : le navigateur ne voit jamais les JWT. Login → cookies `httpOnly`, `SameSite=Lax`
+  `akiba_access` (15 min) et `akiba_refresh` (24 h, rotation + liste noire côté Django).
+  Un accès expiré renvoie `401 access_expired` ; le client appelle une seule fois
+  `POST /api/session/refresh` (partagé entre requêtes et onglets) puis rejoue la requête.
+  Les mutations vérifient `Origin` / `Sec-Fetch-Site` (protection CSRF).
+* **Rôles** : `ADMIN` voit tout, dont *Agents* ; `AGENT` voit les clients qu'il a enregistrés
+  et l'historique complet de leurs wallets. Le backend reste la seule autorité : l'interface
+  masque, l'API refuse.
 * **Opérations** : parcours détails → vérification → confirmation explicite → résultat ;
-  verrou contre la double soumission ; un retrait supérieur au solde est bloqué avant envoi.
+  chaque saisie porte une clé `Idempotency-Key` (UUID) conservée en cas d'erreur réseau,
+  si bien qu'un renvoi ne crée jamais une seconde transaction.
 * **AKIBA Express** (`Ctrl/⌘ K`) : recherche client, dépôt (`D`), retrait (`R`).
   Les clients récents ne stockent que des identifiants.
 * **AKIBA Documents** : reçu imprimable et PDF ; relevé par période en CSV et PDF, calculé
-  uniquement sur l'historique complet (toutes les pages chargées).
+  uniquement sur l'historique complet de la période, avec solde d'ouverture et de clôture.
 
 ## Backend
 
-Le backend AKIBA (`../backend`) ne contient pas encore d'application métier. Le frontend suit
-le contrat du backend de référence FLUJO ; les écrans affichent « endpoint manquant » tant que
-les routes n'existent pas. Détails, anomalie à corriger et endpoints proposés :
-[`docs/API_CONTRACT.md`](docs/API_CONTRACT.md).
+Le backend Django (`../backend`) expose `/api/v1/` ; la correspondance écrans ↔ endpoints est
+décrite dans [`docs/API_CONTRACT.md`](docs/API_CONTRACT.md) et le schéma OpenAPI complet
+est servi par Django sur `/api/docs/`.
 
 ## Déploiement Vercel
 

@@ -15,7 +15,7 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
         <span key={`${c.label}-${i}`} className="flex items-center gap-1">
           {i > 0 && <ChevronRight className="size-3 opacity-60" aria-hidden />}
           {c.href ? (
-            <Link href={c.href} className="hover:text-prune hover:underline underline-offset-2">
+            <Link href={c.href} className="hover:text-graphite hover:underline underline-offset-2">
               {c.label}
             </Link>
           ) : (
@@ -49,7 +49,7 @@ export function PageHeader({
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div className="min-w-0">
           {index && (
-            <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-signal">{index}</p>
+            <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-emerald">{index}</p>
           )}
           <h1 className="text-[28px] leading-[1.05] font-semibold text-ink md:text-[34px]">{title}</h1>
           {description && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-muted">{description}</p>}

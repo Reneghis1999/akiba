@@ -56,7 +56,7 @@ interface OverlayProps {
   onClose: () => void;
   title: string;
   description?: React.ReactNode;
-  children: React.ReactNode;
+  children?: React.ReactNode;
   footer?: React.ReactNode;
   className?: string;
   /** Prevent closing on backdrop click (e.g. while a financial operation is pending). */
@@ -75,7 +75,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
       {open && (
         <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
           <motion.div
-            className="absolute inset-0 bg-prune-deep/55"
+            className="absolute inset-0 bg-night/55"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -88,7 +88,7 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
             aria-labelledby={titleId}
             tabIndex={-1}
             className={cn(
-              "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[14px] bg-warm-white outline-none sm:max-w-lg sm:rounded-[10px]",
+              "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[14px] bg-paper outline-none sm:max-w-lg sm:rounded-[10px]",
               className,
             )}
             initial={{ opacity: 0, y: 24 }}
@@ -104,13 +104,13 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
                 {description && <div className="mt-0.5 text-sm text-ink-muted">{description}</div>}
               </div>
               {dismissible && (
-                <button onClick={onClose} className="-mr-1 rounded p-1 text-ink-muted hover:bg-sand-light hover:text-ink" aria-label="Fermer">
+                <button onClick={onClose} className="-mr-1 rounded p-1 text-ink-muted hover:bg-canvas hover:text-ink" aria-label="Fermer">
                   <X className="size-5" />
                 </button>
               )}
             </div>
-            <div className="scrollbar-thin overflow-y-auto px-5 py-5">{children}</div>
-            {footer && <div className="flex flex-col-reverse gap-2 border-t border-line bg-sand-light/60 px-5 py-3.5 sm:flex-row sm:justify-end">{footer}</div>}
+            {children ? <div className="scrollbar-thin overflow-y-auto px-5 py-5">{children}</div> : null}
+            {footer && <div className="flex flex-col-reverse gap-2 border-t border-line bg-canvas/60 px-5 py-3.5 sm:flex-row sm:justify-end">{footer}</div>}
           </motion.div>
         </div>
       )}
@@ -129,7 +129,7 @@ export function Drawer({
   side = "right",
   className,
   tone = "light",
-}: OverlayProps & { side?: "left" | "right"; tone?: "light" | "prune" }) {
+}: OverlayProps & { side?: "left" | "right"; tone?: "light" | "graphite" }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useOverlayBehaviour(open, onClose, panel);
@@ -140,7 +140,7 @@ export function Drawer({
     <AnimatePresence>
       {open && (
         <div className="fixed inset-0 z-[70]">
-          <motion.div className="absolute inset-0 bg-prune-deep/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div className="absolute inset-0 bg-night/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
             ref={panel}
             role="dialog"
@@ -150,7 +150,7 @@ export function Drawer({
             className={cn(
               "absolute top-0 flex h-full w-[min(100%,420px)] flex-col outline-none",
               side === "right" ? "right-0" : "left-0",
-              tone === "prune" ? "bg-prune-deep text-warm-white" : "bg-warm-white",
+              tone === "graphite" ? "bg-night text-paper" : "bg-paper",
               className,
             )}
             initial={{ x: from }}
@@ -158,19 +158,19 @@ export function Drawer({
             exit={{ x: from }}
             transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <div className={cn("flex items-center gap-4 border-b px-5 py-4", tone === "prune" ? "border-white/10" : "border-line")}>
+            <div className={cn("flex items-center gap-4 border-b px-5 py-4", tone === "graphite" ? "border-white/10" : "border-line")}>
               <div className="min-w-0 flex-1">
                 <h2 id={titleId} className="text-lg font-semibold">
                   {title}
                 </h2>
-                {description && <div className={cn("text-sm", tone === "prune" ? "text-white/60" : "text-ink-muted")}>{description}</div>}
+                {description && <div className={cn("text-sm", tone === "graphite" ? "text-white/60" : "text-ink-muted")}>{description}</div>}
               </div>
-              <button onClick={onClose} className={cn("rounded p-1", tone === "prune" ? "text-white/70 hover:bg-white/10" : "text-ink-muted hover:bg-sand-light")} aria-label="Fermer">
+              <button onClick={onClose} className={cn("rounded p-1", tone === "graphite" ? "text-white/70 hover:bg-white/10" : "text-ink-muted hover:bg-canvas")} aria-label="Fermer">
                 <X className="size-5" />
               </button>
             </div>
             <div className="scrollbar-thin flex-1 overflow-y-auto">{children}</div>
-            {footer && <div className={cn("border-t px-5 py-4", tone === "prune" ? "border-white/10" : "border-line")}>{footer}</div>}
+            {footer && <div className={cn("border-t px-5 py-4", tone === "graphite" ? "border-white/10" : "border-line")}>{footer}</div>}
           </motion.div>
         </div>
       )}

@@ -39,7 +39,7 @@ export function Pagination({
       </p>
       <div className="flex items-center gap-1">
         <button
-          className={cn(btn, "text-ink hover:bg-sand/60 disabled:opacity-35")}
+          className={cn(btn, "text-ink hover:bg-mist/60 disabled:opacity-35")}
           onClick={() => onPageChange(page - 1)}
           disabled={disabled || page <= 1}
           aria-label="Page précédente"
@@ -55,14 +55,14 @@ export function Pagination({
               onClick={() => onPageChange(n)}
               disabled={disabled}
               aria-current={n === page ? "page" : undefined}
-              className={cn(btn, n === page ? "bg-prune text-warm-white" : "text-ink hover:bg-sand/60")}
+              className={cn(btn, n === page ? "bg-graphite text-paper" : "text-ink hover:bg-mist/60")}
             >
               {n}
             </button>
           ),
         )}
         <button
-          className={cn(btn, "text-ink hover:bg-sand/60 disabled:opacity-35")}
+          className={cn(btn, "text-ink hover:bg-mist/60 disabled:opacity-35")}
           onClick={() => onPageChange(page + 1)}
           disabled={disabled || page >= pages}
           aria-label="Page suivante"

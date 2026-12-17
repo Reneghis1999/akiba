@@ -2,8 +2,15 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { parseErrorPayload } from "@/lib/api-error";
 import { API_PREFIX, getApiOrigin } from "@/lib/server/config";
+import { isSameOrigin } from "@/lib/server/csrf";
 import { bffError } from "@/lib/server/errors";
-import { REFRESH_COOKIE, clearSessionCookies, setSessionCookies } from "@/lib/server/session";
+import {
+  REFRESH_COOKIE,
+  UPSTREAM_TIMEOUT_MS,
+  clearSessionCookies,
+  revokeRefreshToken,
+  setSessionCookies,
+} from "@/lib/server/session";
 import type { LoginResponse } from "@/types/api";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +21,7 @@ export const dynamic = "force-dynamic";
  * httpOnly cookies and returns only the public user summary to the browser.
  */
 export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) return bffError(403, "forbidden", "Origine de la requête refusée.");
   const origin = getApiOrigin();
   if (!origin) return bffError(503, "api_unconfigured", "L'adresse de l'API AKIBA n'est pas configurée.");
 
@@ -34,6 +42,7 @@ export async function POST(request: NextRequest) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ email: body.email, password: body.password }),
       cache: "no-store",
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
   } catch {
     return bffError(502, "api_unreachable", "Le serveur AKIBA ne répond pas.");
@@ -48,9 +57,10 @@ export async function POST(request: NextRequest) {
 
   if (!upstream.ok) {
     const { message, fieldErrors } = parseErrorPayload(payload);
+    // Login failures are passed through as-is, but never as "session expired".
     return NextResponse.json(
       { detail: message ?? "Connexion refusée.", ...fieldErrors },
-      { status: upstream.status === 401 ? 401 : upstream.status },
+      { status: upstream.status === 401 ? 400 : upstream.status },
     );
   }
 
@@ -69,12 +79,11 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({ authenticated: request.cookies.has(REFRESH_COOKIE) });
 }
 
-/**
- * DELETE /api/session — log out.
- * The reference backend exposes no token blacklist endpoint, so logout
- * clears the cookies; the refresh token expires on its own (1 day).
- */
-export async function DELETE() {
+/** DELETE /api/session — log out: blacklist the refresh token on Django, then clear cookies. */
+export async function DELETE(request: NextRequest) {
+  if (!isSameOrigin(request)) return bffError(403, "forbidden", "Origine de la requête refusée.");
+  const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
+  if (refresh) await revokeRefreshToken(refresh);
   const response = NextResponse.json({ ok: true });
   clearSessionCookies(response);
   return response;

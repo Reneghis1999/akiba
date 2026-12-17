@@ -22,7 +22,7 @@ export const SearchInput = forwardRef<
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-[var(--radius-sm)] border border-line bg-warm-white pl-9 pr-16 text-sm outline-none placeholder:text-ink-muted/70 focus:border-prune focus:ring-2 focus:ring-prune/15 [&::-webkit-search-cancel-button]:hidden"
+        className="h-10 w-full rounded-[var(--radius-sm)] border border-line bg-paper pl-9 pr-16 text-sm outline-none placeholder:text-ink-muted/70 focus:border-graphite focus:ring-2 focus:ring-graphite/15 [&::-webkit-search-cancel-button]:hidden"
         {...rest}
       />
       <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
@@ -31,7 +31,7 @@ export const SearchInput = forwardRef<
             <X className="size-3.5" />
           </button>
         )}
-        {kbd && !value && <kbd className="rounded border border-line bg-sand-light px-1.5 py-px font-mono text-[10.5px] text-ink-muted">{kbd}</kbd>}
+        {kbd && !value && <kbd className="rounded border border-line bg-canvas px-1.5 py-px font-mono text-[10.5px] text-ink-muted">{kbd}</kbd>}
       </div>
     </div>
   );

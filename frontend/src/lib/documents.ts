@@ -5,49 +5,48 @@ import type { StatementPeriod, StatementSummary } from "./statement";
 import type { Client, Transaction } from "@/types/api";
 
 const C = {
-  prune: hex("#492D3B"),
-  pruneDeep: hex("#30202A"),
-  signal: hex("#D74740"),
-  sand: hex("#E8D9C4"),
-  sandLight: hex("#F5EFE6"),
-  ink: hex("#30272B"),
-  muted: hex("#796E70"),
-  line: hex("#E6DCD1"),
-  success: hex("#2F6B4F"),
+  graphite: hex("#262626"),
+  night: hex("#0A0A0A"),
+  emerald: hex("#059669"),
+  mist: hex("#E9E9E6"),
+  canvas: hex("#F4F4F2"),
+  ink: hex("#111111"),
+  muted: hex("#63635F"),
+  line: hex("#E2E2DE"),
+  success: hex("#047857"),
 };
 
-/** Everything a receipt may show — only fields actually returned by the API. */
+/** Everything a receipt shows comes from the transaction returned by the API. */
 export interface ReceiptData {
   transaction: Transaction;
-  client: Pick<Client, "first_name" | "last_name" | "phone_number"> | null;
-  /** Shown only when the performer is the current user (no users endpoint for others). */
-  agentName: string | null;
   generatedAt: Date;
 }
 
 export function receiptRows(d: ReceiptData): { label: string; value: string; mono?: boolean }[] {
   const t = d.transaction;
   return [
-    { label: "Référence", value: t.id, mono: true },
+    { label: "Référence", value: t.reference, mono: true },
     { label: "Date et heure", value: formatDateTime(t.created_at) },
     { label: "Type d'opération", value: TYPE_LABEL[t.transaction_type] },
-    ...(d.client ? [{ label: "Client", value: fullName(d.client) }, { label: "Téléphone", value: d.client.phone_number }] : []),
-    { label: "Identifiant client", value: t.client, mono: true },
+    { label: "Client", value: t.client.full_name },
+    { label: "Téléphone", value: t.client.phone_number },
+    { label: "Solde avant", value: formatAmount(t.balance_before) },
+    { label: "Solde après", value: formatAmount(t.balance_after) },
+    { label: "Agent", value: t.performed_by.full_name },
     { label: "Identifiant wallet", value: t.wallet, mono: true },
-    { label: "Agent", value: d.agentName ?? `Identifiant ${t.performed_by}`, mono: !d.agentName },
   ];
 }
 
 function brandHeader(page: ReturnType<PdfDocument["addPage"]>, width: number, title: string, subtitle: string) {
-  page.rect(0, 0, width, 92, C.pruneDeep);
+  page.rect(0, 0, width, 92, C.night);
   // Mark: rounded square approximated by a square, "A" strokes and the red slot
-  page.rect(40, 28, 34, 34, C.prune);
-  page.line(48, 56, 57, 35, C.sandLight, 3.2);
-  page.line(57, 35, 66, 56, C.sandLight, 3.2);
-  page.rect(51, 47, 12, 3.4, C.signal);
-  page.text(84, 52, "akiba", { size: 22, font: "bold", color: C.sandLight });
-  page.text(width - 40, 44, title, { size: 13, font: "bold", color: C.sandLight, align: "right" });
-  page.text(width - 40, 61, subtitle, { size: 8.5, color: C.sand, align: "right" });
+  page.rect(40, 28, 34, 34, C.graphite);
+  page.line(48, 56, 57, 35, C.canvas, 3.2);
+  page.line(57, 35, 66, 56, C.canvas, 3.2);
+  page.rect(51, 47, 12, 3.4, C.emerald);
+  page.text(84, 52, "akiba", { size: 22, font: "bold", color: C.canvas });
+  page.text(width - 40, 44, title, { size: 13, font: "bold", color: C.canvas, align: "right" });
+  page.text(width - 40, 61, subtitle, { size: 8.5, color: C.mist, align: "right" });
 }
 
 export function buildReceiptPdf(d: ReceiptData): Uint8Array {
@@ -60,11 +59,11 @@ export function buildReceiptPdf(d: ReceiptData): Uint8Array {
   brandHeader(page, W, deposit ? "REÇU DE DÉPÔT" : "REÇU DE RETRAIT", "Document opérationnel AKIBA");
 
   page.text(40, 136, "MONTANT", { size: 8, font: "bold", color: C.muted });
-  page.text(40, 172, formatAmount(t.amount), { size: 30, font: "bold", color: deposit ? C.success : C.pruneDeep });
+  page.text(40, 172, formatAmount(t.amount), { size: 30, font: "bold", color: deposit ? C.success : C.night });
   page.text(40, 192, deposit ? "Crédité sur le portefeuille du client" : "Débité du portefeuille du client", { size: 9.5, color: C.muted });
 
   let y = 232;
-  page.line(40, y - 14, W - 40, y - 14, C.pruneDeep, 1);
+  page.line(40, y - 14, W - 40, y - 14, C.night, 1);
   for (const row of receiptRows(d)) {
     page.text(40, y, row.label, { size: 9.5, color: C.muted });
     page.text(W - 40, y, row.value, { size: row.mono ? 8.5 : 10, font: row.mono ? "mono" : "bold", color: C.ink, align: "right" });
@@ -73,9 +72,9 @@ export function buildReceiptPdf(d: ReceiptData): Uint8Array {
   }
 
   y += 16;
-  page.rect(40, y, W - 80, 52, C.sandLight);
-  page.text(52, y + 21, "Opération validée par le serveur AKIBA. Elle ne peut être ni modifiée ni supprimée.", { size: 8.5, color: C.ink });
-  page.text(52, y + 36, "Solde avant / après : non communiqué par l'API au moment de l'émission.", { size: 8.5, color: C.muted });
+  page.rect(40, y, W - 80, 52, C.canvas);
+  page.text(52, y + 21, "Opération validée et enregistrée par le serveur AKIBA.", { size: 8.5, color: C.ink });
+  page.text(52, y + 36, "Elle ne peut être ni modifiée ni supprimée.", { size: 8.5, color: C.muted });
 
   y += 110;
   page.text(40, y, "Signature de l'agent", { size: 8.5, color: C.muted });
@@ -87,7 +86,7 @@ export function buildReceiptPdf(d: ReceiptData): Uint8Array {
   page.text(40, A4.height - 36, `Émis le ${formatDateTime(d.generatedAt.toISOString())}`, { size: 7.5, color: C.muted });
   page.text(W - 40, A4.height - 36, "akiba · épargne, réserve de valeur", { size: 7.5, color: C.muted, align: "right" });
 
-  return doc.build({ title: `Reçu AKIBA ${t.id}` });
+  return doc.build({ title: `Reçu AKIBA ${t.reference}` });
 }
 
 export interface StatementMeta {
@@ -95,8 +94,10 @@ export interface StatementMeta {
   walletId?: string;
   period: StatementPeriod;
   generatedAt: Date;
-  /** true when the API only returned the current agent's own operations */
-  agentScoped: boolean;
+}
+
+function truncate(value: string, max: number) {
+  return value.length > max ? `${value.slice(0, max - 1)}…` : value;
 }
 
 export function buildStatementPdf(summary: StatementSummary, meta: StatementMeta): Uint8Array {
@@ -111,7 +112,7 @@ export function buildStatementPdf(summary: StatementSummary, meta: StatementMeta
   brandHeader(page, W, "RELEVÉ DE PORTEFEUILLE", `Période du ${fmtPeriod(meta.period.from)} au ${fmtPeriod(meta.period.to)}`);
 
   let y = 128;
-  page.text(left, y, fullName(meta.client), { size: 16, font: "bold", color: C.pruneDeep });
+  page.text(left, y, fullName(meta.client), { size: 16, font: "bold", color: C.night });
   y += 16;
   page.text(left, y, `${meta.client.phone_number}  ·  Client ${meta.client.id}`, { size: 8.5, color: C.muted });
   if (meta.walletId) {
@@ -121,27 +122,30 @@ export function buildStatementPdf(summary: StatementSummary, meta: StatementMeta
 
   // Totals ledger
   y += 26;
-  const colW = (right - left) / 4;
+  const colW5 = (right - left) / 5;
   const totals = [
-    { label: "OPÉRATIONS", value: String(summary.count) },
+    { label: "SOLDE D'OUVERTURE", value: formatAmount(summary.openingBalance) },
     { label: "TOTAL DÉPÔTS", value: formatAmount(summary.totalDeposits) },
     { label: "TOTAL RETRAITS", value: formatAmount(summary.totalWithdrawals) },
-    { label: "FLUX NET", value: formatAmount(summary.netFlow, { signed: true }) },
+    { label: "OPÉRATIONS", value: String(summary.count) },
+    { label: "SOLDE DE CLÔTURE", value: formatAmount(summary.closingBalance) },
   ];
-  page.rect(left, y, right - left, 50, C.sandLight);
+  page.rect(left, y, right - left, 50, C.canvas);
   totals.forEach((tot, i) => {
-    const x = left + i * colW + 12;
+    const x = left + i * colW5 + 10;
     page.text(x, y + 19, tot.label, { size: 7, font: "bold", color: C.muted });
     page.text(x, y + 37, tot.value, { size: 11, font: "bold", color: C.ink });
   });
   y += 72;
 
   const header = () => {
-    page.line(left, y - 12, right, y - 12, C.pruneDeep, 1);
+    page.line(left, y - 12, right, y - 12, C.night, 1);
     page.text(left, y, "DATE", { size: 7.5, font: "bold", color: C.muted });
-    page.text(left + 110, y, "RÉFÉRENCE", { size: 7.5, font: "bold", color: C.muted });
-    page.text(left + 340, y, "TYPE", { size: 7.5, font: "bold", color: C.muted });
-    page.text(right, y, "MONTANT", { size: 7.5, font: "bold", color: C.muted, align: "right" });
+    page.text(left + 105, y, "RÉFÉRENCE", { size: 7.5, font: "bold", color: C.muted });
+    page.text(left + 205, y, "TYPE", { size: 7.5, font: "bold", color: C.muted });
+    page.text(left + 260, y, "AGENT", { size: 7.5, font: "bold", color: C.muted });
+    page.text(right - 105, y, "MONTANT", { size: 7.5, font: "bold", color: C.muted, align: "right" });
+    page.text(right, y, "SOLDE APRÈS", { size: 7.5, font: "bold", color: C.muted, align: "right" });
     y += 18;
   };
   header();
@@ -159,9 +163,11 @@ export function buildStatementPdf(summary: StatementSummary, meta: StatementMeta
     }
     const dep = t.transaction_type === "DEPOSIT";
     page.text(left, y, formatDateTime(t.created_at), { size: 8.5, color: C.ink });
-    page.text(left + 110, y, t.id, { size: 7, font: "mono", color: C.muted });
-    page.text(left + 340, y, TYPE_LABEL[t.transaction_type], { size: 8.5, color: C.ink });
-    page.text(right, y, `${dep ? "+" : "-"}${formatAmount(t.amount)}`, { size: 9, font: "monoBold", color: dep ? C.success : C.ink, align: "right" });
+    page.text(left + 105, y, t.reference, { size: 7.5, font: "mono", color: C.muted });
+    page.text(left + 205, y, TYPE_LABEL[t.transaction_type], { size: 8.5, color: C.ink });
+    page.text(left + 260, y, truncate(t.performed_by.full_name, 22), { size: 8, color: C.muted });
+    page.text(right - 105, y, `${dep ? "+" : "-"}${formatAmount(t.amount)}`, { size: 9, font: "monoBold", color: dep ? C.success : C.ink, align: "right" });
+    page.text(right, y, formatAmount(t.balance_after), { size: 8.5, font: "mono", color: C.ink, align: "right" });
     page.line(left, y + 6, right, y + 6, C.line, 0.4);
     y += 19;
   }
@@ -172,10 +178,7 @@ export function buildStatementPdf(summary: StatementSummary, meta: StatementMeta
     y = 60;
   }
   const notes = [
-    meta.agentScoped
-      ? "Périmètre : opérations effectuées par l'agent connecté uniquement (règle d'accès du backend)."
-      : "Périmètre : toutes les opérations du portefeuille renvoyées par l'API.",
-    "Soldes d'ouverture et de clôture : non fournis par l'API ; le flux net n'est pas un solde.",
+    "Soldes calculés par le serveur AKIBA (solde avant / après enregistré sur chaque opération).",
     `Généré le ${formatDateTime(meta.generatedAt.toISOString())} à partir de ${summary.count} opération(s) chargée(s) intégralement.`,
   ];
   for (const note of notes) {

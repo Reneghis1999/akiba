@@ -48,4 +48,5 @@ export function parseAmountInput(input: string): DecimalString | null {
 }
 
 /** Backend limit: DecimalField(max_digits=12, decimal_places=2) → < 10 000 000 000. */
-export const MAX_AMOUNT_CENTS = 999_999_999_999n;
+/** Per-operation ceiling enforced by Django (AKIBA_MAX_OPERATION_AMOUNT = 10 000 000 FCFA). */
+export const MAX_AMOUNT_CENTS = 1_000_000_000n;

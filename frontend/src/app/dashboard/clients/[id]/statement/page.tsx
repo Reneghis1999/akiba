@@ -6,7 +6,7 @@ import { Download, FileSpreadsheet, Printer, RefreshCw } from "lucide-react";
 
 import { LogoMark } from "@/components/brand/logo";
 import { TransactionTypeTag } from "@/components/transactions/transaction-type";
-import { SignedAmount } from "@/components/ui/amount";
+import { Amount, SignedAmount } from "@/components/ui/amount";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,11 +16,10 @@ import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/states";
 import { qk, useClient, useWallet } from "@/hooks/queries";
 import { buildStatementPdf } from "@/lib/documents";
 import { dayKey, formatDateTime, fullName, shortRef } from "@/lib/format";
-import { formatAmount } from "@/lib/money";
+import { formatAmount, toCents } from "@/lib/money";
 import { downloadBytes } from "@/lib/pdf";
-import { filterByPeriod, statementToCsv, summarize, type StatementPeriod } from "@/lib/statement";
-import { listAllTransactions } from "@/lib/transactions";
-import { useSession } from "@/providers/session-provider";
+import { statementToCsv, summarize, type StatementPeriod } from "@/lib/statement";
+import { listAllTransactions, listTransactions } from "@/lib/transactions";
 
 type Preset = "month" | "last-month" | "30d" | "year" | "custom";
 
@@ -43,11 +42,16 @@ function presetPeriod(p: Exclude<Preset, "custom">): StatementPeriod {
   return { from: `${y}-01-01`, to: today };
 }
 
+function dayBefore(iso: string): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 const fmtDay = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "2-digit", month: "long", year: "numeric" });
 
 export default function StatementPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const me = useSession();
   const client = useClient(id);
   const wallet = useWallet(id);
   const [preset, setPreset] = useState<Preset>("month");
@@ -58,19 +62,28 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
   const period = preset === "custom" ? custom : presetPeriod(preset);
   const periodInvalid = period.from > period.to;
 
+  // The period is filtered by Django (Africa/Lome days); every page is loaded.
+  // The opening balance comes from the last operation before the period (or 0).
   const all = useQuery({
-    queryKey: qk.statement(id),
+    queryKey: qk.statement(id, period.from, period.to),
     queryFn: async ({ signal }) => {
       setProgress(null);
-      const r = await listAllTransactions({ client: id }, { signal, onProgress: (loaded, total) => setProgress({ loaded, total }) });
+      const [inPeriod, previous] = await Promise.all([
+        listAllTransactions(
+          { client: id, created_after: period.from, created_before: period.to },
+          { signal, onProgress: (loaded, total) => setProgress({ loaded, total }) },
+        ),
+        listTransactions({ client: id, created_before: dayBefore(period.from), page_size: 1 }, signal),
+      ]);
       setGeneratedAt(new Date());
-      return r;
+      const last = previous.results[0];
+      return { ...inPeriod, opening: last ? toCents(last.balance_after) : 0n };
     },
+    enabled: !periodInvalid,
     staleTime: 0,
   });
 
-  const summary = useMemo(() => (all.data && !periodInvalid ? summarize(filterByPeriod(all.data.results, period)) : null), [all.data, period, periodInvalid]);
-  const agentScoped = me.role === "AGENT";
+  const summary = useMemo(() => (all.data ? summarize(all.data.results, all.data.opening) : null), [all.data]);
 
   const exportCsv = () => {
     if (!summary || !client.data) return;
@@ -80,7 +93,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
   const exportPdf = () => {
     if (!summary || !client.data) return;
     downloadBytes(
-      buildStatementPdf(summary, { client: client.data, walletId: wallet.data?.id, period, generatedAt, agentScoped }),
+      buildStatementPdf(summary, { client: client.data, walletId: wallet.data?.id, period, generatedAt }),
       `releve-akiba-${shortRef(id)}-${period.from}_${period.to}.pdf`,
       "application/pdf",
     );
@@ -96,13 +109,13 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
         <PageHeader
           index="06 — AKIBA Documents · Relevé"
           title="Relevé de portefeuille"
-          description="Calculé sur l'historique complet du client, chargé page par page depuis l'API."
+          description="Opérations de la période chargées intégralement ; soldes enregistrés par le serveur sur chaque opération."
           crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: name, href: `/dashboard/clients/${id}` }, { label: "Relevé" }]}
           actions={
             <>
               <Button variant="outline" onClick={exportCsv} disabled={!ready}><FileSpreadsheet className="size-4" aria-hidden />CSV</Button>
               <Button variant="outline" onClick={() => window.print()} disabled={!ready}><Printer className="size-4" aria-hidden />Imprimer</Button>
-              <Button variant="prune" onClick={exportPdf} disabled={!ready}><Download className="size-4" aria-hidden />PDF</Button>
+              <Button variant="graphite" onClick={exportPdf} disabled={!ready}><Download className="size-4" aria-hidden />PDF</Button>
             </>
           }
         />
@@ -127,20 +140,15 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               <Field label="Au">{(p) => <Input {...p} type="date" value={custom.to} min={custom.from} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} className="h-10" />}</Field>
             </div>
           )}
-          <button onClick={() => all.refetch()} disabled={all.isFetching} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-prune hover:underline disabled:opacity-50 lg:ml-auto">
+          <button onClick={() => all.refetch()} disabled={all.isFetching} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-graphite hover:underline disabled:opacity-50 lg:ml-auto">
             <RefreshCw className={`size-3.5 ${all.isFetching ? "animate-spin" : ""}`} aria-hidden /> Recharger l&apos;historique
           </button>
         </div>
 
-        {agentScoped && (
-          <InlineNotice tone="warning" className="mb-6" title="Relevé limité à vos opérations">
-            Le backend ne renvoie aux agents que les opérations qu&apos;ils ont effectuées. Ce relevé n&apos;inclut pas les opérations d&apos;autres agents sur ce portefeuille.
-          </InlineNotice>
-        )}
         {periodInvalid && <InlineNotice tone="danger" className="mb-6">La date de début doit précéder la date de fin.</InlineNotice>}
       </div>
 
-      {all.isError ? (
+      {periodInvalid ? null : all.isError ? (
         <ErrorState error={all.error} onRetry={() => all.refetch()} />
       ) : !all.data ? (
         <div className="space-y-3">
@@ -150,16 +158,16 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
           <SkeletonRows rows={6} />
         </div>
       ) : summary ? (
-        <article className="print-area rounded-[10px] border border-line bg-warm-white">
+        <article className="print-area rounded-[10px] border border-line bg-paper">
           <header className="flex flex-col gap-4 border-b border-line p-6 sm:flex-row sm:items-start sm:justify-between md:p-8">
             <div>
-              <div className="flex items-center gap-2"><LogoMark className="size-7" /><span className="font-display text-lg font-bold tracking-[-0.045em] text-prune">akiba</span></div>
-              <h2 className="mt-5 text-[24px] font-semibold text-prune-deep">{name}</h2>
+              <div className="flex items-center gap-2"><LogoMark className="size-7" /><span className="font-display text-lg font-bold tracking-[-0.045em] text-graphite">akiba</span></div>
+              <h2 className="mt-5 text-[24px] font-semibold text-night">{name}</h2>
               <p className="text-[13px] text-ink-muted tabular">{client.data?.phone_number}</p>
               <p className="mt-1 font-mono text-[11px] text-ink-muted">Wallet {wallet.data ? wallet.data.id : <Skeleton className="inline-block h-3 w-40 align-middle" />}</p>
             </div>
             <div className="sm:text-right">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-signal">Relevé de portefeuille</p>
+              <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-emerald">Relevé de portefeuille</p>
               <p className="mt-2 text-[15px] font-medium text-ink">Du {fmtDay(period.from)}</p>
               <p className="text-[15px] font-medium text-ink">au {fmtDay(period.to)}</p>
               <p className="mt-2 text-[11.5px] text-ink-muted">Généré le {formatDateTime(generatedAt.toISOString())}</p>
@@ -168,14 +176,14 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
 
           <dl className="grid grid-cols-2 border-b border-line md:grid-cols-4">
             {[
-              { label: "Opérations", value: String(summary.count) },
-              { label: "Total dépôts", value: formatAmount(summary.totalDeposits), tone: "text-success" },
-              { label: "Total retraits", value: formatAmount(summary.totalWithdrawals) },
-              { label: "Flux net", value: formatAmount(summary.netFlow, { signed: true }) },
+              { label: "Solde d'ouverture", value: formatAmount(summary.openingBalance) },
+              { label: `Dépôts · ${summary.deposits.length}`, value: formatAmount(summary.totalDeposits, { signed: true }), tone: "text-success" },
+              { label: `Retraits · ${summary.withdrawals.length}`, value: formatAmount(-summary.totalWithdrawals, { signed: true }) },
+              { label: "Solde de clôture", value: formatAmount(summary.closingBalance), strong: true },
             ].map((k, i) => (
-              <div key={k.label} className={`p-5 md:p-6 ${i % 2 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line md:border-t-0" : ""} ${i === 2 ? "md:border-l" : ""}`}>
-                <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">{k.label}</dt>
-                <dd className={`mt-1 font-display text-[22px] font-semibold tabular ${k.tone ?? "text-ink"}`}>{k.value}</dd>
+              <div key={k.label} className={`p-5 md:p-6 ${i % 2 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line md:border-t-0" : ""} ${i === 2 ? "md:border-l" : ""} ${k.strong ? "bg-night text-paper" : ""}`}>
+                <dt className={`text-[11px] uppercase tracking-[0.14em] ${k.strong ? "text-night-muted" : "text-ink-muted"}`}>{k.label}</dt>
+                <dd className={`mt-1 font-display text-[22px] font-semibold tabular ${k.strong ? "text-paper" : (k.tone ?? "text-ink")}`}>{k.value}</dd>
               </div>
             ))}
           </dl>
@@ -186,20 +194,22 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
             ) : (
               <table className="w-full text-left text-[13.5px]">
                 <thead>
-                  <tr className="border-b border-prune-deep/80 text-[11px] uppercase tracking-[0.12em] text-ink-muted">
+                  <tr className="border-b border-night/80 text-[11px] uppercase tracking-[0.12em] text-ink-muted">
                     <th scope="col" className="py-2 pr-3 font-medium">Date</th>
                     <th scope="col" className="hidden py-2 pr-3 font-medium sm:table-cell">Référence</th>
                     <th scope="col" className="py-2 pr-3 font-medium">Type</th>
-                    <th scope="col" className="py-2 text-right font-medium">Montant</th>
+                    <th scope="col" className="py-2 pr-3 text-right font-medium">Montant</th>
+                    <th scope="col" className="hidden py-2 text-right font-medium md:table-cell">Solde après</th>
                   </tr>
                 </thead>
                 <tbody>
                   {summary.transactions.map((t) => (
                     <tr key={t.id} className="print-break-avoid border-b border-line">
                       <td className="py-2.5 pr-3 whitespace-nowrap text-ink-muted">{formatDateTime(t.created_at)}</td>
-                      <td className="hidden py-2.5 pr-3 font-mono text-[11.5px] text-prune sm:table-cell" title={t.id}>{t.id}</td>
+                      <td className="hidden py-2.5 pr-3 font-mono text-[12px] text-graphite sm:table-cell">{t.reference}</td>
                       <td className="py-2.5 pr-3"><TransactionTypeTag type={t.transaction_type} /></td>
-                      <td className="py-2.5 text-right"><SignedAmount value={t.amount} type={t.transaction_type} /></td>
+                      <td className="py-2.5 pr-3 text-right"><SignedAmount value={t.amount} type={t.transaction_type} /></td>
+                      <td className="hidden py-2.5 text-right text-ink-muted md:table-cell"><Amount value={t.balance_after} currencyClassName="text-[9.5px]" /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -208,10 +218,10 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
 
             <div className="mt-8 space-y-1 border-t border-line pt-4 text-[11.5px] leading-relaxed text-ink-muted">
               <p>
-                Calculé sur {all.data.count} opération{all.data.count > 1 ? "s" : ""} chargée{all.data.count > 1 ? "s" : ""} intégralement ({summary.count} sur la période).
-                {agentScoped ? " Périmètre : vos opérations uniquement." : " Périmètre : toutes les opérations du portefeuille renvoyées par l'API."}
+                {all.data.count} opération{all.data.count > 1 ? "s" : ""} sur la période, chargée{all.data.count > 1 ? "s" : ""} intégralement.
+                Solde d&apos;ouverture + dépôts − retraits = solde de clôture.
               </p>
-              <p>Soldes d&apos;ouverture et de clôture : non fournis par l&apos;API. Le flux net (dépôts − retraits) n&apos;est pas un solde.</p>
+              <p>Chaque solde provient de l&apos;enregistrement serveur de l&apos;opération (solde avant / après) ; aucun montant n&apos;est recalculé côté navigateur.</p>
             </div>
           </div>
         </article>

@@ -12,10 +12,14 @@ export type ApiErrorCode =
   | "api_unreachable" // Django did not answer
   | "endpoint_unavailable" // route does not exist on the Django side (404 non-JSON)
   | "session_expired"
+  | "access_expired" // short-lived access token gone; the client refreshes once and retries
   | "unauthenticated"
   | "forbidden"
   | "not_found"
   | "validation"
+  | "conflict"
+  | "rate_limited"
+  | "timeout"
   | "server"
   | "unknown";
 
@@ -25,13 +29,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
   readonly fieldErrors: FieldErrors;
+  /** Stable business code sent by Django, e.g. "insufficient_funds", "client_inactive". */
+  readonly reason: string | null;
 
-  constructor(opts: { status: number; code: ApiErrorCode; message: string; fieldErrors?: FieldErrors }) {
+  constructor(opts: { status: number; code: ApiErrorCode; message: string; fieldErrors?: FieldErrors; reason?: string | null }) {
     super(opts.message);
     this.name = "ApiError";
     this.status = opts.status;
     this.code = opts.code;
     this.fieldErrors = opts.fieldErrors ?? {};
+    this.reason = opts.reason ?? null;
   }
 }
 
@@ -77,7 +84,12 @@ export function translateMessage(message: string): string {
   return message;
 }
 
-export function parseErrorPayload(payload: unknown): { message: string | null; fieldErrors: FieldErrors; code?: ApiErrorCode } {
+export function parseErrorPayload(payload: unknown): {
+  message: string | null;
+  fieldErrors: FieldErrors;
+  code?: ApiErrorCode;
+  reason?: string;
+} {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     const list = toStringList(payload).map(translateMessage);
     return { message: list[0] ?? null, fieldErrors: {} };
@@ -87,12 +99,14 @@ export function parseErrorPayload(payload: unknown): { message: string | null; f
   const fieldErrors: FieldErrors = {};
   let message: string | null = null;
   let code: ApiErrorCode | undefined;
+  let reason: string | undefined;
 
   for (const [key, value] of Object.entries(record)) {
     if (key === "detail") {
       message = toStringList(value).map(translateMessage)[0] ?? null;
     } else if (key === "code" && typeof value === "string") {
       if (record.source === "akiba-frontend") code = value as ApiErrorCode;
+      else reason = value;
     } else if (key === "source" || key === "messages") {
       continue;
     } else {
@@ -107,7 +121,7 @@ export function parseErrorPayload(payload: unknown): { message: string | null; f
     message = general ?? first ?? null;
   }
 
-  return { message, fieldErrors, code };
+  return { message, fieldErrors, code, reason };
 }
 
 export function codeForStatus(status: number): ApiErrorCode {
@@ -115,6 +129,8 @@ export function codeForStatus(status: number): ApiErrorCode {
   if (status === 401) return "unauthenticated";
   if (status === 403) return "forbidden";
   if (status === 404) return "not_found";
+  if (status === 409) return "conflict";
+  if (status === 429) return "rate_limited";
   if (status >= 500) return "server";
   return "unknown";
 }
@@ -125,10 +141,14 @@ export const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   api_unreachable: "Le serveur AKIBA ne répond pas.",
   endpoint_unavailable: "Cette fonctionnalité n'est pas encore exposée par le backend.",
   session_expired: "Votre session a expiré. Reconnectez-vous.",
+  access_expired: "Votre session doit être renouvelée.",
   unauthenticated: "Authentification requise.",
   forbidden: "Vous n'avez pas accès à cette ressource.",
   not_found: "Ressource introuvable.",
   validation: "Certaines informations sont invalides.",
+  conflict: "Cette opération entre en conflit avec une opération existante.",
+  rate_limited: "Trop de tentatives. Patientez une minute avant de réessayer.",
+  timeout: "Le serveur met trop de temps à répondre. Réessayez.",
   server: "Le serveur a rencontré une erreur.",
   unknown: "Une erreur inattendue est survenue.",
 };

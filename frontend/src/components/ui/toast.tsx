@@ -47,10 +47,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, x: 24 }}
-                className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[8px] border border-white/10 bg-prune-deep px-4 py-3 text-warm-white shadow-[0_8px_24px_-12px_rgba(48,32,42,0.6)]"
+                className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-[8px] border border-white/10 bg-night px-4 py-3 text-paper shadow-[0_8px_24px_-12px_rgba(10,10,10,0.6)]"
                 role={t.tone === "error" ? "alert" : "status"}
               >
-                <Icon className={cn("mt-0.5 size-4 shrink-0", t.tone === "success" ? "text-[#9fd3b4]" : t.tone === "error" ? "text-[#f2a29c]" : "text-sand")} aria-hidden />
+                <Icon className={cn("mt-0.5 size-4 shrink-0", t.tone === "success" ? "text-[#6ee7b7]" : t.tone === "error" ? "text-[#f2a29c]" : "text-mist")} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{t.title}</p>
                   {t.description && <p className="mt-0.5 text-[13px] text-white/70">{t.description}</p>}

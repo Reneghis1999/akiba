@@ -1,26 +1,32 @@
 import { api } from "./api";
-import type { Agent, CreateAgentPayload, CurrentUser, Paginated } from "@/types/api";
+import type { Agent, AgentActivity, CreateAgentPayload, CurrentUser, Paginated, UserRole } from "@/types/api";
 
-/** `GET /api/v1/auth/me/` */
+/** `GET /api/v1/auth/me/` (read-only) */
 export const getCurrentUser = () => api<CurrentUser>("auth/me");
 
-/* ------------------------------------------------------------------
- * Agent administration — the endpoints below are NOT implemented by
- * the backend yet. Proposed contract (docs/API_CONTRACT.md):
- *   GET   /api/v1/users/?search=&page=     → Paginated<Agent>   (ADMIN)
- *   POST  /api/v1/users/                   → Agent              (ADMIN)
- *   GET   /api/v1/users/{id}/              → Agent              (ADMIN)
- *   PATCH /api/v1/users/{id}/ {is_active}  → Agent              (ADMIN)
- * Until they exist the BFF answers `endpoint_unavailable` and the UI says so.
- * ------------------------------------------------------------------ */
+export interface AgentFilters {
+  page?: number;
+  page_size?: number;
+  search?: string;
+  role?: UserRole;
+  is_active?: boolean;
+}
 
-export const listAgents = (params: { page?: number; search?: string }) =>
-  api<Paginated<Agent>>("users", { query: params });
+/** `GET /api/v1/users/` (ADMIN) */
+export const listAgents = (filters: AgentFilters = {}) =>
+  api<Paginated<Agent>>("users", {
+    query: { page: filters.page ?? 1, page_size: filters.page_size, search: filters.search?.trim(), role: filters.role, is_active: filters.is_active },
+  });
 
+/** `GET /api/v1/users/{id}/` (ADMIN) */
 export const getAgent = (id: string) => api<Agent>(`users/${id}`);
 
-export const createAgent = (payload: CreateAgentPayload) =>
-  api<Agent>("users", { method: "POST", body: payload });
+/** `GET /api/v1/users/{id}/activity/` (ADMIN) */
+export const getAgentActivity = (id: string) => api<AgentActivity>(`users/${id}/activity`);
 
-export const setAgentActive = (id: string, is_active: boolean) =>
-  api<Agent>(`users/${id}`, { method: "PATCH", body: { is_active } });
+/** `POST /api/v1/users/` (ADMIN) */
+export const createAgent = (payload: CreateAgentPayload) => api<Agent>("users", { method: "POST", body: payload });
+
+/** `POST /api/v1/users/{id}/activate/` · `/deactivate/` (ADMIN). Deactivation revokes the agent's sessions. */
+export const setAgentActive = (id: string, active: boolean) =>
+  api<Agent>(`users/${id}/${active ? "activate" : "deactivate"}`, { method: "POST" });

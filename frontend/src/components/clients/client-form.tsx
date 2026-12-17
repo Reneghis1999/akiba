@@ -48,7 +48,7 @@ function Section({ index, title, description, children }: { index: string; title
     <fieldset className="grid gap-6 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-12">
       <legend className="sr-only">{title}</legend>
       <div className="lg:col-span-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-signal">{index}</p>
+        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald">{index}</p>
         <h2 className="mt-2 text-lg font-semibold text-ink">{title}</h2>
         <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">{description}</p>
       </div>
@@ -198,8 +198,8 @@ export function ClientForm({
 
       {editing && (
         <Section index="D" title="Statut" description="Un client inactif reste consultable ; son historique est conservé.">
-          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-warm-white p-4 sm:col-span-2">
-            <input type="checkbox" {...register("is_active")} className="mt-0.5 size-4 accent-[var(--prune)]" />
+          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-paper p-4 sm:col-span-2">
+            <input type="checkbox" {...register("is_active")} className="mt-0.5 size-4 accent-[var(--emerald)]" />
             <span>
               <span className="block text-sm font-medium text-ink">Client actif</span>
               <span className="block text-[13px] text-ink-muted">Décochez pour désactiver le client.</span>
@@ -214,11 +214,11 @@ export function ClientForm({
         </InlineNotice>
       )}
 
-      <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-line bg-sand-light/95 px-4 py-4 sm:mx-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0">
+      <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-line bg-canvas/95 px-4 py-4 sm:mx-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
           Annuler
         </Button>
-        <Button type="submit" variant={editing ? "prune" : "primary"} loading={isSubmitting} disabled={editing && !isDirty}>
+        <Button type="submit" variant={editing ? "graphite" : "primary"} loading={isSubmitting} disabled={editing && !isDirty}>
           {editing ? "Enregistrer les modifications" : "Créer le client et son wallet"}
         </Button>
       </div>

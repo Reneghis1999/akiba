@@ -45,7 +45,7 @@ export function Menu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute z-50 mt-2 min-w-52 overflow-hidden rounded-[8px] border border-line bg-warm-white py-1 shadow-[0_12px_32px_-16px_rgba(48,32,42,0.45)]",
+            "absolute z-50 mt-2 min-w-52 overflow-hidden rounded-[8px] border border-line bg-paper py-1 shadow-[0_12px_32px_-16px_rgba(10,10,10,0.45)]",
             align === "end" ? "right-0" : "left-0",
             className,
           )}
@@ -58,4 +58,4 @@ export function Menu({
 }
 
 export const menuItemClass =
-  "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink hover:bg-sand-light focus:bg-sand-light focus:outline-none";
+  "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink hover:bg-canvas focus:bg-canvas focus:outline-none";

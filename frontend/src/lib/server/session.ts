@@ -7,8 +7,8 @@ import { API_PREFIX, getApiOrigin } from "./config";
 export const ACCESS_COOKIE = "akiba_access";
 export const REFRESH_COOKIE = "akiba_refresh";
 
-/** SimpleJWT lifetimes of the reference backend: access 30 min, refresh 1 day. */
-const ACCESS_MAX_AGE = 30 * 60;
+/** Mirrors SIMPLE_JWT in backend/config/settings.py: access 15 min, refresh 24 h. */
+const ACCESS_MAX_AGE = 15 * 60;
 const REFRESH_MAX_AGE = 24 * 60 * 60;
 
 const baseCookie = {
@@ -33,12 +33,40 @@ export function clearSessionCookies(response: NextResponse) {
   response.cookies.set(REFRESH_COOKIE, "", { ...baseCookie, maxAge: 0 });
 }
 
+export const UPSTREAM_TIMEOUT_MS = 15_000;
+
 type RefreshResult =
   | { ok: true; access: string; refresh?: string }
-  | { ok: false; reason: "expired" | "unreachable" | "unconfigured" };
+  | { ok: false; reason: "expired" | "inactive" | "unreachable" | "unconfigured" };
 
-/** `POST /api/v1/auth/refresh/` (SimpleJWT TokenRefreshView, rotation enabled). */
-export async function refreshTokens(refresh: string): Promise<RefreshResult> {
+/*
+ * Refresh tokens rotate and the previous one is blacklisted. If two tabs renew
+ * with the same token at once, the second would be refused and log the user
+ * out. Recent renewals are remembered for a few seconds (per server instance)
+ * and shared with any request presenting the same, just-rotated token.
+ */
+const GRACE_MS = 20_000;
+const recent = new Map<string, { at: number; result: RefreshResult & { ok: true } }>();
+const inflight = new Map<string, Promise<RefreshResult>>();
+
+function remember(token: string, result: RefreshResult & { ok: true }) {
+  const now = Date.now();
+  for (const [key, value] of recent) if (now - value.at > GRACE_MS) recent.delete(key);
+  recent.set(token, { at: now, result });
+}
+
+/** `POST /api/v1/auth/refresh/` (SimpleJWT, rotation + blacklist). */
+export function refreshTokens(refresh: string): Promise<RefreshResult> {
+  const cached = recent.get(refresh);
+  if (cached && Date.now() - cached.at < GRACE_MS) return Promise.resolve(cached.result);
+  const running = inflight.get(refresh);
+  if (running) return running;
+  const task = doRefresh(refresh).finally(() => inflight.delete(refresh));
+  inflight.set(refresh, task);
+  return task;
+}
+
+async function doRefresh(refresh: string): Promise<RefreshResult> {
   const origin = getApiOrigin();
   if (!origin) return { ok: false, reason: "unconfigured" };
   try {
@@ -47,16 +75,39 @@ export async function refreshTokens(refresh: string): Promise<RefreshResult> {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ refresh }),
       cache: "no-store",
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
-    if (!res.ok) return { ok: false, reason: "expired" };
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { code?: unknown } | null;
+      return { ok: false, reason: data?.code === "user_inactive" ? "inactive" : "expired" };
+    }
     const data = (await res.json()) as { access?: unknown; refresh?: unknown };
     if (typeof data.access !== "string") return { ok: false, reason: "expired" };
-    return {
-      ok: true,
+    const result = {
+      ok: true as const,
       access: data.access,
       refresh: typeof data.refresh === "string" ? data.refresh : undefined,
     };
+    remember(refresh, result);
+    return result;
   } catch {
     return { ok: false, reason: "unreachable" };
+  }
+}
+
+/** `POST /api/v1/auth/logout/` — blacklists the refresh token. Best effort. */
+export async function revokeRefreshToken(refresh: string): Promise<void> {
+  const origin = getApiOrigin();
+  if (!origin) return;
+  try {
+    await fetch(`${origin}${API_PREFIX}/auth/logout/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ refresh }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    // The cookies are cleared anyway; the token expires on its own.
   }
 }

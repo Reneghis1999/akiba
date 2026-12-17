@@ -20,8 +20,8 @@ export function EmptyState({
   className?: string;
 }) {
   return (
-    <div className={cn("flex flex-col items-start gap-3 border-l-2 border-sand py-6 pl-5", className)}>
-      {icon && <div className="text-prune/60">{icon}</div>}
+    <div className={cn("flex flex-col items-start gap-3 border-l-2 border-mist py-6 pl-5", className)}>
+      {icon && <div className="text-graphite/60">{icon}</div>}
       <div>
         <p className="font-display text-lg font-semibold text-ink">{title}</p>
         {description && <p className="mt-1 max-w-md text-sm leading-relaxed text-ink-muted">{description}</p>}
@@ -71,19 +71,18 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex gap-3 rounded-[var(--radius-md)] border border-line bg-warm-white",
+        "flex gap-3 rounded-[var(--radius-md)] border border-line bg-paper",
         compact ? "p-3" : "p-5",
         className,
       )}
     >
-      <Icon className={cn("shrink-0 text-signal", compact ? "mt-0.5 size-4" : "mt-0.5 size-5")} aria-hidden />
+      <Icon className={cn("shrink-0 text-emerald", compact ? "mt-0.5 size-4" : "mt-0.5 size-5")} aria-hidden />
       <div className="min-w-0 flex-1">
         <p className={cn("font-semibold text-ink", compact ? "text-sm" : "text-[15px]")}>{TITLES[code] ?? "Erreur"}</p>
         <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{message}</p>
         {code === "endpoint_unavailable" && !compact && (
           <p className="mt-2 text-[12.5px] text-ink-muted">
-            L&apos;interface est prête ; elle s&apos;activera dès que le backend exposera cette route. Voir
-            <code className="mx-1 font-mono text-[12px] text-prune">frontend/docs/API_CONTRACT.md</code>.
+            Vérifiez que le backend AKIBA est à jour (migrations appliquées) et que <code className="font-mono text-[12px] text-graphite">AKIBA_API_URL</code> pointe vers lui.
           </p>
         )}
         {onRetry && retryable && (

@@ -11,10 +11,10 @@ import { isApiError } from "@/lib/api-error";
 import type { CreateAgentPayload } from "@/types/api";
 
 const schema = z.object({
-  first_name: z.string().trim().min(1, "Prénom obligatoire.").max(150),
-  last_name: z.string().trim().min(1, "Nom obligatoire.").max(150),
+  first_name: z.string().trim().min(1, "Prénom obligatoire.").max(100),
+  last_name: z.string().trim().min(1, "Nom obligatoire.").max(100),
   email: z.string().trim().email("Adresse email invalide."),
-  password: z.string().min(8, "8 caractères minimum.").regex(/\D/, "Le mot de passe ne peut pas être uniquement numérique."),
+  password: z.string().min(10, "10 caractères minimum.").regex(/\D/, "Le mot de passe ne peut pas être uniquement numérique."),
   role: z.enum(["AGENT", "ADMIN"]),
 });
 type Values = z.infer<typeof schema>;
@@ -61,7 +61,7 @@ export function AgentForm({ onSubmit, onCancel }: { onSubmit: (v: CreateAgentPay
       </Field>
       <div className="flex justify-end gap-2 pt-2">
         <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>Annuler</Button>
-        <Button type="submit" variant="prune" loading={isSubmitting}>Créer le compte</Button>
+        <Button type="submit" variant="graphite" loading={isSubmitting}>Créer le compte</Button>
       </div>
     </form>
   );

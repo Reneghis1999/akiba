@@ -18,13 +18,11 @@ import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/states";
 import { WalletPanel } from "@/components/wallets/wallet-panel";
 import { useClient, useTransactions } from "@/hooks/queries";
 import { DOCUMENT_LABEL, formatDateTime, formatPlainDate, fullName, GENDER_LABEL } from "@/lib/format";
-import { useSession } from "@/providers/session-provider";
 import type { TransactionType } from "@/types/api";
 
 export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const search = useSearchParams();
-  const user = useSession();
   const client = useClient(id);
   const [page, setPage] = useState(1);
   const [type, setType] = useState<TransactionType | "ALL">("ALL");
@@ -55,7 +53,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: fullName(c) }]}
         actions={
           <>
-            <ButtonLink href={`/dashboard/express?client=${c.id}`} variant="outline"><Zap className="size-4 text-signal" aria-hidden />Express</ButtonLink>
+            <ButtonLink href={`/dashboard/express?client=${c.id}`} variant="outline"><Zap className="size-4 text-emerald" aria-hidden />Express</ButtonLink>
             <ButtonLink href={`/dashboard/clients/${c.id}/statement`} variant="outline"><FileSpreadsheet className="size-4" aria-hidden />Relevé</ButtonLink>
             <ButtonLink href={`/dashboard/clients/${c.id}/edit`} variant="ghost"><Pencil className="size-4" aria-hidden />Modifier</ButtonLink>
           </>
@@ -113,7 +111,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             <DataList
               items={[
                 { label: "Identifiant client", value: c.id, mono: true },
-                { label: "Agent créateur", value: <AgentLabel id={c.created_by} /> },
+                { label: "Agent créateur", value: <AgentLabel agent={c.created_by} /> },
                 { label: "Créé le", value: formatDateTime(c.created_at) },
                 { label: "Mis à jour le", value: formatDateTime(c.updated_at) },
               ]}
@@ -122,7 +120,7 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
         </div>
 
         <section className="lg:col-span-7" aria-labelledby="history">
-          <SectionTitle aside={<Link href={`/dashboard/clients/${c.id}/statement`} className="font-medium text-prune hover:underline">Relevé par période</Link>}>
+          <SectionTitle aside={<Link href={`/dashboard/clients/${c.id}/statement`} className="font-medium text-graphite hover:underline">Relevé par période</Link>}>
             <span id="history">Historique des mouvements</span>
           </SectionTitle>
           <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -141,15 +139,12 @@ export default function ClientDetailPage({ params }: { params: Promise<{ id: str
             />
             {history.data && <span className="text-[13px] text-ink-muted tabular">{history.data.count} opération{history.data.count > 1 ? "s" : ""}</span>}
           </div>
-          {user.role === "AGENT" && (
-            <p className="mb-4 text-[12.5px] text-ink-muted">Seules les opérations que vous avez effectuées sont listées (règle d&apos;accès du backend).</p>
-          )}
           {history.isPending ? (
             <SkeletonRows rows={6} />
           ) : history.isError ? (
             <ErrorState error={history.error} onRetry={() => history.refetch()} />
           ) : history.data.results.length === 0 ? (
-            <EmptyState title="Aucun mouvement" description="Ce portefeuille n'a encore enregistré aucune opération visible." />
+            <EmptyState title="Aucun mouvement" description="Ce portefeuille n'a encore enregistré aucune opération." />
           ) : (
             <>
               <TransactionTable transactions={history.data.results} showClient={false} />

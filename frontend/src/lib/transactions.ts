@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { CreateTransactionPayload, Paginated, Transaction, TransactionType } from "@/types/api";
+import type { OperationPayload, Paginated, Transaction, TransactionType } from "@/types/api";
 
 export const TRANSACTIONS_PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 100;
@@ -9,12 +9,16 @@ export interface TransactionFilters {
   page_size?: number;
   type?: TransactionType;
   client?: string;
+  /** Agent UUID — honoured for ADMIN only. */
+  performed_by?: string;
+  /** Reference, client name or phone. */
+  search?: string;
+  /** Inclusive local dates (YYYY-MM-DD, Africa/Lome). */
+  created_after?: string;
+  created_before?: string;
 }
 
-/**
- * `GET /api/v1/transactions/?page=&page_size=&type=&client=`
- * ADMIN sees every transaction, AGENT only those they performed (backend rule).
- */
+/** `GET /api/v1/transactions/` — ADMIN: all; AGENT: the full history of their clients. */
 export const listTransactions = (filters: TransactionFilters = {}, signal?: AbortSignal) =>
   api<Paginated<Transaction>>("transactions", {
     query: {
@@ -22,6 +26,10 @@ export const listTransactions = (filters: TransactionFilters = {}, signal?: Abor
       page_size: filters.page_size ?? TRANSACTIONS_PAGE_SIZE,
       type: filters.type,
       client: filters.client,
+      performed_by: filters.performed_by,
+      search: filters.search?.trim(),
+      created_after: filters.created_after,
+      created_before: filters.created_before,
     },
     signal,
   });
@@ -29,9 +37,17 @@ export const listTransactions = (filters: TransactionFilters = {}, signal?: Abor
 /** `GET /api/v1/transactions/{id}/` */
 export const getTransaction = (id: string) => api<Transaction>(`transactions/${id}`);
 
-/** `POST /api/v1/transactions/create/` — Django validates and updates the balance atomically. */
-export const createTransaction = (payload: CreateTransactionPayload) =>
-  api<Transaction>("transactions/create", { method: "POST", body: payload });
+/**
+ * `POST /api/v1/transactions/deposit/` or `/withdraw/`.
+ * Django locks the wallet, checks the balance and writes the record atomically.
+ * The idempotency key makes a retried or double-clicked submission harmless.
+ */
+export const performOperation = (type: TransactionType, payload: OperationPayload, idempotencyKey: string) =>
+  api<Transaction>(type === "DEPOSIT" ? "transactions/deposit" : "transactions/withdraw", {
+    method: "POST",
+    body: payload,
+    idempotencyKey,
+  });
 
 /**
  * Walks every page of a filtered list (page_size 100) so that statements are

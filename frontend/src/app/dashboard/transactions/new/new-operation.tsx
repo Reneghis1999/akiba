@@ -37,7 +37,7 @@ export function NewOperation() {
       <div className="grid gap-10 lg:grid-cols-12">
         <div className="lg:col-span-7">
           {!clientId ? (
-            <div className="rounded-[10px] border border-line bg-warm-white p-5 md:p-7">
+            <div className="rounded-[10px] border border-line bg-paper p-5 md:p-7">
               <div className="mb-5">
                 <StepRail steps={["Client", "Montant", "Vérification", "Résultat"]} current={0} />
               </div>
@@ -60,13 +60,13 @@ export function NewOperation() {
         </div>
 
         <aside className="lg:col-span-4 lg:col-start-9">
-          <div className="border-l-2 border-prune pl-5">
-            <ShieldCheck className="size-5 text-prune" aria-hidden />
+          <div className="border-l-2 border-graphite pl-5">
+            <ShieldCheck className="size-5 text-graphite" aria-hidden />
             <h2 className="mt-3 font-display text-[17px] font-semibold text-ink">Règles de l&apos;opération</h2>
             <ol className="mt-4 space-y-3">
               {rules.map((r, i) => (
                 <li key={r} className="grid grid-cols-[24px_1fr] text-[13.5px] leading-relaxed text-ink-muted">
-                  <span className="font-mono text-[11px] text-signal">{String(i + 1).padStart(2, "0")}</span>
+                  <span className="font-mono text-[11px] text-emerald">{String(i + 1).padStart(2, "0")}</span>
                   {r}
                 </li>
               ))}

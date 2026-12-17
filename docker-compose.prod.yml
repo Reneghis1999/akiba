@@ -1,0 +1,26 @@
+# Production-like overrides:
+#   DJANGO_SECRET_KEY=… docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+# Put a TLS reverse proxy (Caddy, Nginx, Traefik) in front of the frontend for a real deployment.
+
+services:
+  db:
+    ports: !reset []
+
+  backend:
+    environment:
+      DJANGO_DEBUG: "False"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY doit être défini}
+      # Set to True once a TLS reverse proxy forwards X-Forwarded-Proto.
+      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
+      DJANGO_COLLECTSTATIC: "1"
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60", "--access-logfile", "-"]
+    volumes: !reset []
+    ports: !reset []
+
+  frontend:
+    build:
+      context: ./frontend
+      target: run
+    environment:
+      AKIBA_API_URL: http://backend:8000
+    volumes: !reset []

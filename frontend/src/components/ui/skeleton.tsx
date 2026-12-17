@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("block animate-pulse rounded-[4px] bg-sand/70", className)} />;
+  return <span aria-hidden className={cn("block animate-pulse rounded-[4px] bg-mist/70", className)} />;
 }
 
 export function SkeletonRows({ rows = 5, className }: { rows?: number; className?: string }) {

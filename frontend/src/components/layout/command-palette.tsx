@@ -39,7 +39,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const debounced = useDebounced(query.trim(), 250);
   const searching = debounced.length >= 2;
 
-  const clients = useClients({ page: 1, search: debounced, pageSize: 8 }, searching);
+  const clients = useClients({ page: 1, search: debounced, page_size: 8 }, searching);
 
   const items: Item[] = useMemo(() => {
     const clientItems: Item[] = searching
@@ -96,12 +96,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   return (
         <div className="fixed inset-0 z-[85] flex items-start justify-center px-3 pt-[12vh]">
-          <motion.div className="absolute inset-0 bg-prune-deep/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
+          <motion.div className="absolute inset-0 bg-night/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
           <motion.div
             role="dialog"
             aria-modal="true"
             aria-label="Recherche rapide"
-            className="relative w-full max-w-[620px] overflow-hidden rounded-[10px] bg-warm-white shadow-[0_24px_60px_-24px_rgba(48,32,42,0.6)]"
+            className="relative w-full max-w-[620px] overflow-hidden rounded-[10px] bg-paper shadow-[0_24px_60px_-24px_rgba(10,10,10,0.6)]"
             initial={{ opacity: 0, y: -10, scale: 0.99 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
@@ -109,7 +109,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             onKeyDown={onKeyDown}
           >
             <div className="flex items-center gap-3 border-b border-line px-4">
-              {clients.isFetching ? <Loader2 className="size-[18px] animate-spin text-prune" aria-hidden /> : <Search className="size-[18px] text-prune" aria-hidden />}
+              {clients.isFetching ? <Loader2 className="size-[18px] animate-spin text-graphite" aria-hidden /> : <Search className="size-[18px] text-graphite" aria-hidden />}
               <input
                 ref={inputRef}
                 value={query}
@@ -125,7 +125,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 aria-activedescendant={items[active] ? `palette-${items[active].kind}-${items[active].id}` : undefined}
                 aria-autocomplete="list"
               />
-              <kbd className="hidden rounded border border-line bg-sand-light px-1.5 py-px font-mono text-[10.5px] text-ink-muted sm:block">Échap</kbd>
+              <kbd className="hidden rounded border border-line bg-canvas px-1.5 py-px font-mono text-[10.5px] text-ink-muted sm:block">Échap</kbd>
             </div>
 
             <ul id="palette-results" ref={listRef} role="listbox" className="scrollbar-thin max-h-[52vh] overflow-y-auto py-2">
@@ -149,12 +149,12 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                     data-index={index}
                     onMouseMove={() => setActive(index)}
                     onClick={() => choose(item)}
-                    className={cn("mx-2 flex cursor-pointer items-center gap-3 rounded-[6px] px-2.5 py-2", index === active ? "bg-sand-light" : "")}
+                    className={cn("mx-2 flex cursor-pointer items-center gap-3 rounded-[6px] px-2.5 py-2", index === active ? "bg-canvas" : "")}
                   >
                     {item.kind === "client" ? (
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-prune font-display text-[12px] font-bold text-warm-white">{item.badge}</span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite font-display text-[12px] font-bold text-paper">{item.badge}</span>
                     ) : (
-                      <span className="grid size-8 shrink-0 place-items-center rounded-[6px] border border-line text-prune">
+                      <span className="grid size-8 shrink-0 place-items-center rounded-[6px] border border-line text-graphite">
                         <item.icon className="size-4" aria-hidden />
                       </span>
                     )}
@@ -168,7 +168,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 </li>
               ))}
             </ul>
-            <div className="flex items-center gap-4 border-t border-line bg-sand-light/60 px-4 py-2 text-[11.5px] text-ink-muted">
+            <div className="flex items-center gap-4 border-t border-line bg-canvas/60 px-4 py-2 text-[11.5px] text-ink-muted">
               <span><kbd className="font-mono">↑↓</kbd> naviguer</span>
               <span><kbd className="font-mono">Entrée</kbd> ouvrir dans Express</span>
             </div>
