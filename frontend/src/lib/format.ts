@@ -1,0 +1,56 @@
+const TZ = "Africa/Lome";
+
+const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric", timeZone: TZ });
+const dateLongFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: TZ });
+const timeFmt = new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: TZ });
+const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  timeZone: TZ,
+});
+const birthFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
+
+export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
+export const formatDateLong = (date: Date) => dateLongFmt.format(date);
+export const formatTime = (iso: string) => timeFmt.format(new Date(iso));
+export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso));
+/** Plain dates (birth_date) have no timezone: format them as UTC to avoid day shifts. */
+export const formatPlainDate = (isoDate: string) => birthFmt.format(new Date(`${isoDate}T00:00:00Z`));
+
+/** Local calendar day (YYYY-MM-DD) of an ISO datetime, in the backend's timezone. */
+export function dayKey(iso: string | Date): string {
+  const d = typeof iso === "string" ? new Date(iso) : iso;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+export function relativeDay(iso: string): string {
+  const today = dayKey(new Date());
+  const key = dayKey(iso);
+  if (key === today) return `Aujourd'hui · ${formatTime(iso)}`;
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  if (key === dayKey(y)) return `Hier · ${formatTime(iso)}`;
+  return `${formatDate(iso)} · ${formatTime(iso)}`;
+}
+
+export function fullName(p: { first_name: string; last_name: string }): string {
+  return `${p.first_name} ${p.last_name}`.trim();
+}
+
+export function initials(p: { first_name: string; last_name: string }): string {
+  return `${p.first_name.charAt(0)}${p.last_name.charAt(0)}`.toUpperCase() || "··";
+}
+
+/** Short visual form of a UUID reference (the full UUID stays the reference). */
+export function shortRef(uuid: string): string {
+  return uuid.replace(/-/g, "").slice(0, 8).toUpperCase();
+}
+
+export const TYPE_LABEL = { DEPOSIT: "Dépôt", WITHDRAWAL: "Retrait" } as const;
+export const GENDER_LABEL = { MALE: "Homme", FEMALE: "Femme" } as const;
+export const DOCUMENT_LABEL = { NATIONAL_ID: "Carte nationale d'identité", PASSPORT: "Passeport" } as const;
+export const ROLE_LABEL = { ADMIN: "Administrateur", AGENT: "Agent" } as const;

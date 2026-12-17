@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* ============================================================
+   AKIBA — design tokens
+   Sable + Brun prune + Rouge signal
+   ============================================================ */
+
+:root {
+  --sand: #e8d9c4;
+  --sand-light: #f5efe6;
+  --warm-white: #fffcf8;
+  --prune: #492d3b;
+  --prune-deep: #30202a;
+  --signal: #d74740;
+  --signal-hover: #bc3934;
+  --ink: #30272b;
+  --ink-muted: #796e70;
+  --line: #e6dcd1;
+
+  /* Functional colours — kept apart from the brand red */
+  --success: #2f6b4f;
+  --success-bg: #e6f0e9;
+  --warning: #8a5a12;
+  --warning-bg: #f7ecd6;
+  --danger: #a3262a;
+  --danger-bg: #f8e3df;
+  --info: #3d4f6b;
+  --info-bg: #e5e9f0;
+}
+
+@theme inline {
+  --color-sand: var(--sand);
+  --color-sand-light: var(--sand-light);
+  --color-warm-white: var(--warm-white);
+  --color-prune: var(--prune);
+  --color-prune-deep: var(--prune-deep);
+  --color-signal: var(--signal);
+  --color-signal-hover: var(--signal-hover);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-line: var(--line);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
+
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background: var(--sand-light);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--prune);
+    color: var(--warm-white);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@layer utilities {
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hairline grid used as an editorial backdrop on brand surfaces */
+  .ledger-lines {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      color-mix(in srgb, currentColor 9%, transparent) 31px,
+      color-mix(in srgb, currentColor 9%, transparent) 32px
+    );
+  }
+
+  .perforation {
+    background-image: radial-gradient(circle, var(--sand-light) 4px, transparent 4.5px);
+    background-size: 14px 14px;
+    background-repeat: repeat-x;
+    background-position: center;
+  }
+
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+}
+
+/* ============================================================
+   Print — receipts & statements
+   ============================================================ */
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-area {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+  }
+
+  .print-break-avoid {
+    break-inside: avoid;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
