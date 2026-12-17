@@ -1,20 +1,8 @@
-import { Footer } from "@/components/landing/footer";
-import { Hero } from "@/components/landing/hero";
-import { Navbar } from "@/components/landing/navbar";
-import { Advantages, Features, Presentation, Security } from "@/components/landing/sections";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
-export default function HomePage() {
-  return (
-    <>
-      <Navbar />
-      <main>
-        <Hero />
-        <Presentation />
-        <Features />
-        <Advantages />
-        <Security />
-      </main>
-      <Footer />
-    </>
-  );
+/** Internal application: no public page. Straight to the workspace or the sign-in screen. */
+export default async function Root() {
+  const jar = await cookies();
+  redirect(jar.has("akiba_refresh") ? "/dashboard" : "/login");
 }

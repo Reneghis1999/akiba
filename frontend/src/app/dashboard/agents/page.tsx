@@ -107,7 +107,7 @@ function AgentsAdmin() {
                 <tr key={a.id} className={cn("border-b border-line hover:bg-paper", !a.is_active && "text-ink-muted")}>
                   <td className="py-3 pr-4">
                     <Link href={`/dashboard/agents/${a.id}`} className="flex items-center gap-3">
-                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full font-display text-[11.5px] font-bold", a.is_active ? "bg-night text-paper" : "bg-mist text-ink-muted")}>{initials(a)}</span>
+                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-full font-display text-[11.5px] font-semibold", a.is_active ? "bg-night text-paper" : "bg-mist text-ink-muted")}>{initials(a)}</span>
                       <span className="min-w-0">
                         <span className="block truncate font-medium text-ink hover:underline">{a.full_name}{a.id === me.id && <span className="ml-2 text-[12px] font-normal text-ink-muted">(vous)</span>}</span>
                         <span className="block truncate text-[12.5px] text-ink-muted">{a.email}</span>
@@ -128,7 +128,7 @@ function AgentsAdmin() {
             {list.data.results.map((a) => (
               <li key={a.id} className="flex items-center gap-3 py-3">
                 <Link href={`/dashboard/agents/${a.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", a.is_active ? "bg-night text-paper" : "bg-mist text-ink-muted")}>{initials(a)}</span>
+                  <span className={cn("grid size-10 shrink-0 place-items-center rounded-full font-display text-[12px] font-semibold", a.is_active ? "bg-night text-paper" : "bg-mist text-ink-muted")}>{initials(a)}</span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-2"><span className="truncate font-medium text-ink">{a.full_name}</span>{!a.is_active && <StatusBadge active={false} />}</span>
                     <span className="block truncate text-[12.5px] text-ink-muted">{ROLE_LABEL[a.role]} · {a.email}</span>

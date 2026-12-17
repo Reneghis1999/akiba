@@ -3,6 +3,8 @@
 Back-office des agents et administrateurs AKIBA : clients, portefeuilles électroniques,
 dépôts, retraits, journal des opérations, reçus et relevés.
 
+Interface de back-office interne, police Poppins.
+
 Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind CSS 4 · TanStack Query 5 ·
 React Hook Form + Zod · Motion · Lucide.
 
@@ -38,7 +40,7 @@ renvoie `503 api_unconfigured` et l'interface l'affiche ; il n'y a aucun repli s
 ```
 src/
   app/
-    page.tsx                 landing
+    page.tsx                 redirection vers /login ou /dashboard (application interne, pas de page publique)
     login/                   connexion
     dashboard/               espace protégé (layout + shell)
       clients/ wallets… transactions/ express/ receipts/ agents/ profile/
@@ -46,7 +48,7 @@ src/
     api/session/refresh/     renouvellement unique et partagé du jeton d'accès
     api/backend/[...path]/   proxy authentifié vers Django (CSRF, délai, Idempotency-Key)
   proxy.ts                   redirection des routes protégées sans session
-  components/                ui/, layout/, landing/, clients/, transactions/, documents/…
+  components/                ui/, layout/, clients/, transactions/, documents/…
   hooks/queries.ts           requêtes et mutations TanStack Query
   lib/                       client API, montants exacts (centimes bigint), CSV, PDF
   types/api.ts               contrat TypeScript calqué sur les serializers

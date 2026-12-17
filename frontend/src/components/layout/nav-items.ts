@@ -6,27 +6,31 @@ export interface NavItem {
   href: string;
   label: string;
   icon: typeof LayoutGrid;
+  group: NavGroup;
   roles?: UserRole[];
-  accent?: boolean;
   exact?: boolean;
 }
 
-export const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Vue d'ensemble", icon: LayoutGrid, exact: true },
-  { href: "/dashboard/clients", label: "Clients", icon: Users },
-  { href: "/dashboard/wallets", label: "Wallets", icon: Wallet },
-  { href: "/dashboard/transactions", label: "Transactions", icon: ReceiptText },
-  { href: "/dashboard/express", label: "Express", icon: Zap, accent: true },
-  { href: "/dashboard/receipts", label: "Documents", icon: FileText },
-  { href: "/dashboard/agents", label: "Agents", icon: ShieldUser, roles: ["ADMIN"] },
-  { href: "/dashboard/profile", label: "Profil", icon: UserRound },
-];
+export type NavGroup = "Pilotage" | "Opérations" | "Registre" | "Administration" | "Compte";
 
-/** Label of the section that owns a path (used by the desktop header). */
-export function sectionFor(pathname: string): NavItem | undefined {
-  return [...NAV_ITEMS].sort((a, b) => b.href.length - a.href.length).find((i) => isActive(pathname, i));
-}
+export const NAV_GROUPS: NavGroup[] = ["Pilotage", "Opérations", "Registre", "Administration", "Compte"];
+
+export const NAV_ITEMS: NavItem[] = [
+  { href: "/dashboard", label: "Vue d'ensemble", icon: LayoutGrid, group: "Pilotage", exact: true },
+  { href: "/dashboard/express", label: "Guichet express", icon: Zap, group: "Opérations" },
+  { href: "/dashboard/transactions", label: "Transactions", icon: ReceiptText, group: "Opérations" },
+  { href: "/dashboard/receipts", label: "Documents", icon: FileText, group: "Opérations" },
+  { href: "/dashboard/clients", label: "Clients", icon: Users, group: "Registre" },
+  { href: "/dashboard/wallets", label: "Wallets", icon: Wallet, group: "Registre" },
+  { href: "/dashboard/agents", label: "Agents", icon: ShieldUser, group: "Administration", roles: ["ADMIN"] },
+  { href: "/dashboard/profile", label: "Profil", icon: UserRound, group: "Compte" },
+];
 
 export function isActive(pathname: string, item: NavItem) {
   return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+/** Item that owns a path (used by the header breadcrumb). */
+export function sectionFor(pathname: string): NavItem | undefined {
+  return [...NAV_ITEMS].sort((a, b) => b.href.length - a.href.length).find((i) => isActive(pathname, i));
 }

@@ -20,7 +20,7 @@ export function Presentation() {
     <section id="produit" className="scroll-mt-20 border-b border-line">
       <div className="mx-auto grid max-w-[1240px] gap-10 px-5 py-20 md:px-8 lg:grid-cols-12">
         <div className="lg:col-span-4">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald">01 — Le produit</p>
+          <p className="text-[12px] font-medium text-emerald">01 — Le produit</p>
           <h2 className="mt-4 text-[34px] leading-[1.02] font-semibold text-night md:text-[42px]">
             Un back-office, pas une vitrine.
           </h2>
@@ -66,7 +66,7 @@ export function Features() {
       <div className="mx-auto max-w-[1240px] px-5 py-20 md:px-8">
         <div className="mb-10 flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald">02 — Fonctionnalités</p>
+            <p className="text-[12px] font-medium text-emerald">02 — Fonctionnalités</p>
             <h2 className="mt-4 max-w-xl text-[34px] leading-[1.02] font-semibold text-night md:text-[42px]">
               Tout le registre, rien de décoratif.
             </h2>
@@ -100,7 +100,7 @@ export function Advantages() {
   return (
     <section id="operations" className="scroll-mt-20 bg-graphite text-paper">
       <div className="mx-auto max-w-[1240px] px-5 py-20 md:px-8">
-        <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-mist/70">03 — Avantages opérationnels</p>
+        <p className="text-[12px] font-medium text-mist/70">03 — Avantages opérationnels</p>
         <h2 className="mt-4 max-w-2xl text-[34px] leading-[1.02] font-semibold md:text-[42px]">Pensé pour le guichet, pas pour la démo.</h2>
         <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-0">
           {advantages.map(({ icon: Icon, title, text }, i) => (
@@ -128,7 +128,7 @@ export function Security() {
     <section id="securite" className="scroll-mt-20 border-b border-line">
       <div className="mx-auto grid max-w-[1240px] gap-12 px-5 py-20 md:px-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald">04 — Sécurité</p>
+          <p className="text-[12px] font-medium text-emerald">04 — Sécurité</p>
           <h2 className="mt-4 text-[34px] leading-[1.02] font-semibold text-night md:text-[42px]">La confiance se prouve à chaque écran.</h2>
           <p className="mt-5 max-w-md text-[15px] leading-relaxed text-ink-muted">
             Sessions expirées détectées, double clic neutralisé, confirmation obligatoire avant toute opération financière.

@@ -15,7 +15,7 @@ export function ReceiptView({ data }: { data: ReceiptData }) {
       <header className="flex items-center justify-between gap-4 bg-night px-7 py-6 text-paper">
         <span className="flex items-center gap-2.5">
           <LogoMark className="size-9" tone="mist" />
-          <span className="font-display text-[24px] font-bold tracking-[-0.045em]">akiba</span>
+          <span className="font-display text-[24px] font-semibold tracking-[-0.02em]">akiba</span>
         </span>
         <span className="text-right">
           <span className="block font-display text-[16px] font-semibold uppercase tracking-[0.04em]">{deposit ? "Reçu de dépôt" : "Reçu de retrait"}</span>
@@ -24,8 +24,8 @@ export function ReceiptView({ data }: { data: ReceiptData }) {
       </header>
 
       <div className="px-7 pt-7">
-        <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-ink-muted">Montant</p>
-        <Amount value={t.amount} className={cn("mt-2 block font-display text-[46px] leading-none font-bold tracking-[-0.04em]", deposit ? "text-success" : "text-night")} />
+        <p className="text-[12px] font-medium text-ink-muted">Montant</p>
+        <Amount value={t.amount} className={cn("mt-2 block text-[34px] leading-none font-semibold", deposit ? "text-success" : "text-night")} />
         <p className="mt-2 text-[13px] text-ink-muted">{deposit ? "Crédité sur le portefeuille du client" : "Débité du portefeuille du client"}</p>
       </div>
 

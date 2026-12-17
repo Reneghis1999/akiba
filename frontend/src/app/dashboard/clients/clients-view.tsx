@@ -155,7 +155,7 @@ export function ClientsView() {
                   <tr key={c.id} className="border-b border-line hover:bg-paper">
                     <td className="py-3 pr-4">
                       <Link href={`/dashboard/clients/${c.id}`} className="flex items-center gap-3">
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist font-display text-[11.5px] font-bold text-night">{initials(c)}</span>
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-mist font-display text-[11.5px] font-semibold text-night">{initials(c)}</span>
                         <span className="font-medium text-ink hover:text-graphite hover:underline">{fullName(c)}</span>
                       </Link>
                     </td>
@@ -180,7 +180,7 @@ export function ClientsView() {
             {data.results.map((c) => (
               <li key={c.id} className="flex items-center gap-3 py-3">
                 <Link href={`/dashboard/clients/${c.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mist font-display text-[12px] font-bold text-night">{initials(c)}</span>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-mist font-display text-[12px] font-semibold text-night">{initials(c)}</span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-2">
                       <span className="truncate font-medium text-ink">{fullName(c)}</span>

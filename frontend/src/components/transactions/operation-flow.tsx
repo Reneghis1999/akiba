@@ -46,7 +46,7 @@ export function StepRail({ steps, current }: { steps: string[]; current: number 
 export function ClientStrip({ client, onChange }: { client: Client; onChange?: () => void }) {
   return (
     <div className="flex items-center gap-3 border-b border-line pb-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-graphite font-display text-[14px] font-bold text-paper">{initials(client)}</span>
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-graphite font-display text-[14px] font-semibold text-paper">{initials(client)}</span>
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2 truncate font-display text-[18px] font-semibold text-ink">
           {fullName(client)} {!client.is_active && <StatusBadge active={false} />}
@@ -179,9 +179,9 @@ export function OperationFlow({
           <motion.div key="details" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.15 }}>
             <div className="mt-5 flex items-end justify-between gap-4">
               <div>
-                <p className="text-[12px] uppercase tracking-[0.14em] text-ink-muted">Solde disponible</p>
+                <p className="text-[12px] font-medium text-ink-muted">Solde disponible</p>
                 {wallet.isError ? null : wallet.data ? (
-                  <Amount value={wallet.data.balance} className="font-display text-[30px] leading-tight font-bold text-night" />
+                  <Amount value={wallet.data.balance} className="text-[26px] leading-tight font-semibold text-night" />
                 ) : (
                   <Skeleton className="mt-1 h-8 w-44" />
                 )}
@@ -238,7 +238,7 @@ export function OperationFlow({
                   aria-invalid={!!amountError && touched}
                   aria-describedby={`${amountId}-msg`}
                   className={cn(
-                    "h-16 w-full rounded-[8px] border bg-paper pr-20 pl-4 font-display text-[32px] font-semibold text-ink tabular outline-none placeholder:text-ink-muted/40 focus:ring-2",
+                    "h-16 w-full rounded-[8px] border bg-paper pr-20 pl-4 text-[28px] font-semibold text-ink tabular outline-none placeholder:text-ink-muted/40 focus:ring-2",
                     amountError && (touched || type === "WITHDRAWAL") ? "border-danger/70 focus:ring-danger/15" : "border-line focus:border-graphite focus:ring-graphite/15",
                   )}
                 />
@@ -275,11 +275,11 @@ export function OperationFlow({
         {step === "review" && amount && (
           <motion.div key="review" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.15 }}>
             <div className="mt-5 rounded-[8px] bg-canvas p-5">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">Récapitulatif</p>
+              <p className="text-[12px] font-medium text-ink-muted">Récapitulatif</p>
               <p className="mt-3 text-[15px] text-ink">{deposit ? "Dépôt sur le portefeuille de" : "Retrait du portefeuille de"}</p>
               <p className="font-display text-[20px] font-semibold text-night">{fullName(client)}</p>
               <div className="mt-4 border-t border-dashed border-line pt-4">
-                <Amount value={amount} className={cn("font-display text-[40px] leading-none font-bold", deposit ? "text-success" : "text-night")} />
+                <Amount value={amount} className={cn("text-[32px] leading-none font-semibold", deposit ? "text-success" : "text-night")} />
               </div>
               <dl className="mt-4 space-y-1.5 text-[13px]">
                 <div className="flex justify-between"><dt className="text-ink-muted">Type</dt><dd className="font-medium">{TYPE_LABEL[type]}</dd></div>

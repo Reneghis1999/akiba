@@ -1,50 +1,39 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
+import { ShieldCheck } from "lucide-react";
 
-import { Logo } from "@/components/brand/logo";
+import { LogoMark } from "@/components/brand/logo";
 import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Connexion" };
 
 export default function LoginPage() {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="ledger-lines relative hidden flex-col justify-between overflow-hidden bg-night p-10 text-paper lg:flex">
-        <Link href="/" aria-label="Retour à l'accueil">
-          <Logo tone="mist" />
-        </Link>
-        <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-mist/60">Espace agents · Back-office</p>
-          <p className="mt-5 font-display text-[56px] leading-[0.95] font-bold tracking-[-0.045em]">
-            Ouvrez
-            <br />
-            le registre<span className="text-emerald">.</span>
-          </p>
-          <p className="mt-6 max-w-sm text-[15px] leading-relaxed text-mist/65">
-            Clients, portefeuilles et opérations de caisse. Les soldes affichés sont ceux du serveur, à chaque instant.
-          </p>
-        </div>
-        <p className="font-mono text-[11px] text-night-muted">akiba — épargne, réserve de valeur</p>
-      </aside>
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="flex h-14 items-center gap-3 border-b border-night-line bg-night px-5 text-paper">
+        <LogoMark className="size-7" tone="mist" />
+        <span className="text-[15px] font-semibold">AKIBA</span>
+        <span className="h-4 w-px bg-night-line" aria-hidden />
+        <span className="text-[13px] text-night-muted">Back-office interne</span>
+      </header>
 
-      <main className="flex flex-col bg-paper">
-        <div className="flex items-center justify-between px-6 py-5 lg:hidden">
-          <Link href="/" aria-label="Retour à l'accueil">
-            <Logo />
-          </Link>
-        </div>
-        <div className="flex flex-1 items-center justify-center px-6 pb-16 lg:px-16">
-          <div className="w-full max-w-[400px]">
-            <p className="font-mono text-[11px] uppercase tracking-[0.22em] text-emerald">Connexion</p>
-            <h1 className="mt-3 text-[34px] leading-tight font-semibold text-night">Bon retour.</h1>
-            <p className="mt-2 text-[15px] text-ink-muted">Identifiez-vous avec le compte fourni par votre administrateur.</p>
-            <Suspense fallback={<div className="mt-8 h-64" />}>
+      <main className="flex flex-1 items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[420px]">
+          <div className="rounded-[var(--radius-md)] border border-line bg-paper p-7 sm:p-8">
+            <h1 className="text-[20px] font-semibold text-ink">Connexion</h1>
+            <p className="mt-1 text-[13.5px] text-ink-muted">Utilisez le compte fourni par votre administrateur.</p>
+            <Suspense fallback={<div className="mt-6 h-64" />}>
               <LoginForm />
             </Suspense>
           </div>
+          <p className="mt-4 flex items-start gap-2 px-1 text-[12px] leading-relaxed text-ink-muted">
+            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-emerald" aria-hidden />
+            Accès réservé au personnel AKIBA autorisé. Les connexions et les opérations sont enregistrées.
+          </p>
         </div>
       </main>
+
+      <footer className="px-5 py-4 text-center text-[11.5px] text-ink-muted">AKIBA · usage interne</footer>
     </div>
   );
 }

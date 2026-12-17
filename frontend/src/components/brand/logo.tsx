@@ -23,7 +23,7 @@ export function Logo({ className, tone = "graphite", withMark = true }: { classN
       {withMark && <LogoMark tone={tone} />}
       <span
         className={cn(
-          "font-display text-[22px] leading-none font-bold tracking-[-0.045em]",
+          "font-display text-[22px] leading-none font-semibold tracking-[-0.02em]",
           tone === "graphite" ? "text-night" : "text-paper",
         )}
       >

@@ -1,10 +1,9 @@
 @import "tailwindcss";
 
 /* ============================================================
-   AKIBA — design tokens
-   Noir · Blanc · Emerald, on calibrated neutral greys.
-   Dark "night" zones are used on purpose (navigation, balances,
-   the operation ledger); emerald marks state and action, never decoration.
+   AKIBA — design tokens (internal back-office)
+   Noir · Blanc · Emerald on neutral greys, Poppins throughout.
+   Dark navigation, white working panels; emerald marks state and action.
    ============================================================ */
 
 :root {
@@ -60,8 +59,8 @@
   --color-info: var(--info);
   --color-info-bg: var(--info-bg);
 
-  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 
   --radius-xs: 3px;
@@ -79,7 +78,6 @@
     background: var(--canvas);
     color: var(--ink);
     font-family: var(--font-sans);
-    font-feature-settings: "cv11", "ss01";
     -webkit-font-smoothing: antialiased;
   }
 
@@ -97,7 +95,7 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
   }
 
   button:not(:disabled),

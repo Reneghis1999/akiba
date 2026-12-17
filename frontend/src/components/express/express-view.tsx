@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Clock3, Command, History, Trash2, X, Zap } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Clock3, Command, History, Trash2, X } from "lucide-react";
 
 import { OperationFlow } from "@/components/transactions/operation-flow";
 import { SignedAmount, Amount } from "@/components/ui/amount";
@@ -33,7 +33,7 @@ function ResultRow({ client, active, onSelect, meta }: { client: Client; active:
         active ? "bg-graphite text-paper" : "hover:bg-paper",
       )}
     >
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-bold", active ? "bg-mist text-night" : "bg-mist text-night")}>{initials(client)}</span>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-semibold", active ? "bg-mist text-night" : "bg-mist text-night")}>{initials(client)}</span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-medium">{fullName(client)}</span>
         <span className={cn("block truncate text-[12.5px] tabular", active ? "text-mist/75" : "text-ink-muted")}>{client.phone_number}</span>
@@ -76,7 +76,7 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
   return (
     <div className="overflow-hidden rounded-[10px] border border-line bg-paper">
       <div className="flex items-start gap-4 border-b border-line p-5 md:p-6">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-graphite font-display text-[18px] font-bold text-paper">{initials(client)}</span>
+        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-graphite font-display text-[18px] font-semibold text-paper">{initials(client)}</span>
         <div className="min-w-0 flex-1">
           <h2 className="flex flex-wrap items-center gap-2 text-[24px] leading-tight font-semibold text-ink">
             {fullName(client)} {!client.is_active && <StatusBadge active={false} />}
@@ -91,19 +91,19 @@ function SelectedClient({ client, onOperate, onClose }: { client: Client; onOper
 
       <div className="grid sm:grid-cols-2">
         <div className="border-b border-line p-5 sm:border-r sm:border-b-0 md:p-6">
-          <p className="text-[12px] uppercase tracking-[0.14em] text-ink-muted">Solde du wallet</p>
+          <p className="text-[12px] font-medium text-ink-muted">Solde du wallet</p>
           <div className="mt-2 min-h-10">
             {wallet.isError ? (
               <ErrorState error={wallet.error} compact onRetry={() => wallet.refetch()} />
             ) : wallet.data ? (
-              <Amount value={wallet.data.balance} className="font-display text-[34px] leading-none font-bold text-night" />
+              <Amount value={wallet.data.balance} className="text-[28px] leading-none font-semibold text-night" />
             ) : (
               <Skeleton className="h-9 w-40" />
             )}
           </div>
         </div>
         <div className="p-5 md:p-6">
-          <p className="flex items-center gap-1.5 text-[12px] uppercase tracking-[0.14em] text-ink-muted"><Clock3 className="size-3.5" aria-hidden />Dernière activité</p>
+          <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink-muted"><Clock3 className="size-3.5" aria-hidden />Dernière activité</p>
           <div className="mt-2 min-h-10">
             {last.isPending ? (
               <Skeleton className="h-9 w-48" />
@@ -183,24 +183,21 @@ export function ExpressView() {
 
   return (
     <div>
-      <header className="mb-7 flex flex-col gap-4 rounded-[10px] bg-night px-5 py-5 text-paper md:flex-row md:items-center md:justify-between md:px-7">
-        <div className="flex items-center gap-4">
-          <span className="grid size-11 place-items-center rounded-[8px] bg-emerald"><Zap className="size-5" aria-hidden /></span>
-          <div>
-            <p className="font-mono text-[10.5px] uppercase tracking-[0.22em] text-mist/60">Mode opérateur</p>
-            <h1 className="text-[26px] leading-tight font-semibold">AKIBA Express</h1>
-          </div>
+      <header className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+          <h1 className="text-[22px] leading-tight font-semibold text-ink">Guichet express</h1>
+          <p className="mt-1 text-[13.5px] text-ink-muted">Recherche client, solde et opération au comptoir, avec confirmation obligatoire.</p>
         </div>
-        <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[12px] text-mist/70" aria-label="Raccourcis clavier">
-          <li><kbd className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]"><Command className="size-2.5" aria-hidden />K</kbd>recherche globale</li>
-          <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">/</kbd>rechercher ici</li>
-          <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">D</kbd>dépôt</li>
-          <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">R</kbd>retrait</li>
-          <li><kbd className="mr-1.5 rounded border border-white/20 px-1.5 font-mono text-[10.5px]">Échap</kbd>fermer</li>
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-ink-muted" aria-label="Raccourcis clavier">
+          <li><kbd className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink"><Command className="size-2.5" aria-hidden />K</kbd>recherche globale</li>
+          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">/</kbd>rechercher</li>
+          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">D</kbd>dépôt</li>
+          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">R</kbd>retrait</li>
+          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">Échap</kbd>fermer</li>
         </ul>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-12">
+      <div className="grid gap-5 lg:grid-cols-12">
         <section aria-label="Recherche client" className={cn("lg:col-span-5", selectedId && "hidden lg:block")}>
           <SearchInput
             ref={searchRef}
@@ -223,7 +220,7 @@ export function ExpressView() {
                 <EmptyState title="Aucun client" description={`Rien ne correspond à « ${debounced} ».`} />
               ) : (
                 <>
-                  <p className="mb-2 px-1 font-mono text-[10.5px] uppercase tracking-[0.2em] text-ink-muted">
+                  <p className="mb-2 px-1 text-[12px] font-medium text-ink-muted">
                     {results.data.count} résultat{results.data.count > 1 ? "s" : ""}
                   </p>
                   <ul className={cn("space-y-0.5", results.isPlaceholderData && "opacity-60")}>
@@ -238,7 +235,7 @@ export function ExpressView() {
             ) : recent.length > 0 ? (
               <>
                 <div className="mb-2 flex items-center justify-between px-1">
-                  <p className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[0.2em] text-ink-muted"><History className="size-3" aria-hidden />Consultés récemment</p>
+                  <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink-muted"><History className="size-3" aria-hidden />Consultés récemment</p>
                   <button
                     onClick={clearRecent}
                     className="inline-flex items-center gap-1 text-[12px] text-ink-muted hover:text-ink"
@@ -258,7 +255,7 @@ export function ExpressView() {
         <section aria-label="Client sélectionné" className="lg:col-span-7">
           {!selectedId ? (
             <div className="flex h-full min-h-72 flex-col justify-center rounded-[10px] border border-dashed border-line p-8">
-              <p className="font-display text-[22px] font-semibold text-night">Prêt pour le guichet.</p>
+              <p className="text-[16px] font-semibold text-ink">Aucun client sélectionné</p>
               <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-muted">
                 Retrouvez un client, vérifiez son solde, lancez un dépôt ou un retrait. Chaque opération passe par un récapitulatif et une confirmation.
               </p>

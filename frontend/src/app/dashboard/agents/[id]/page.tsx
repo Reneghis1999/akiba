@@ -23,7 +23,7 @@ const plural = (n: number, word: string) => `${n.toLocaleString("fr-FR")} ${word
 function Figure({ label, children, note }: { label: string; children: React.ReactNode; note?: React.ReactNode }) {
   return (
     <div className="border-t border-line pt-3">
-      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-ink-muted">{label}</p>
+      <p className="text-[12px] font-medium text-ink-muted">{label}</p>
       <div className="mt-1.5 font-display text-[26px] font-semibold leading-none text-ink tabular-nums">{children}</div>
       {note && <p className="mt-1.5 text-[12.5px] text-ink-muted">{note}</p>}
     </div>

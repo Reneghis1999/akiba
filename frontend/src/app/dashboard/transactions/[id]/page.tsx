@@ -52,7 +52,7 @@ export default function TransactionDetailPage({ params }: { params: Promise<{ id
         <section className={cn("rounded-[10px] p-6 md:p-8 lg:col-span-5", deposit ? "bg-success-bg" : "bg-mist")}>
           <TransactionTypeTag type={t.transaction_type} />
           <div className="mt-5">
-            <Amount value={t.amount} className={cn("font-display text-[46px] leading-none font-bold tracking-[-0.04em]", deposit ? "text-success" : "text-night")} />
+            <Amount value={t.amount} className={cn("text-[34px] leading-none font-semibold", deposit ? "text-success" : "text-night")} />
           </div>
           <p className="mt-3 text-[13.5px] text-ink-muted">{deposit ? "Crédité sur le" : "Débité du"} portefeuille de {t.client.full_name}.</p>
           <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[8px] border border-ink/10 bg-ink/10 text-[13px]">

@@ -18,7 +18,7 @@ export function WalletPanel({ clientId, className, actions = true }: { clientId:
   return (
     <section id="wallet" aria-label="Portefeuille" className={cn("scroll-mt-24 rounded-[10px] bg-night p-6 text-paper", className)}>
       <div className="flex items-center justify-between">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-mist/60">Portefeuille électronique</p>
+        <p className="text-[12px] font-medium text-mist/60">Portefeuille électronique</p>
         <button
           onClick={() => wallet.refetch()}
           disabled={wallet.isFetching}
@@ -36,7 +36,7 @@ export function WalletPanel({ clientId, className, actions = true }: { clientId:
           <p className="mt-5 text-[12px] text-mist/60">Solde disponible</p>
           <div className="mt-1 min-h-[52px]">
             {wallet.data ? (
-              <Amount value={wallet.data.balance} className="font-display text-[42px] leading-none font-bold tracking-[-0.04em]" currencyClassName="text-mist" />
+              <Amount value={wallet.data.balance} className="text-[32px] leading-none font-semibold" currencyClassName="text-mist" />
             ) : (
               <Skeleton className="h-11 w-56 bg-white/10" />
             )}

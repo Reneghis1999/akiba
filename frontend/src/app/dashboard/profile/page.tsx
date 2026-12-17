@@ -13,7 +13,7 @@ export default function ProfilePage() {
       <PageHeader index="Compte" title="Mon profil" description="Informations de votre compte, en lecture seule. Les modifications passent par un administrateur." />
       <div className="grid gap-10 lg:grid-cols-12">
         <section className="rounded-[10px] bg-night p-7 text-paper lg:col-span-4">
-          <span className="grid size-20 place-items-center rounded-full bg-mist font-display text-[28px] font-bold text-night">{initials(user)}</span>
+          <span className="grid size-20 place-items-center rounded-full bg-mist font-display text-[28px] font-semibold text-night">{initials(user)}</span>
           <h2 className="mt-5 text-[26px] leading-tight font-semibold">{fullName(user) || user.email}</h2>
           <p className="mt-1 text-[14px] text-night-muted">{user.email}</p>
           <div className="mt-5 flex flex-wrap gap-2">

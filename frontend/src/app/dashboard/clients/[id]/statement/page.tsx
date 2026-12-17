@@ -161,13 +161,13 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
         <article className="print-area rounded-[10px] border border-line bg-paper">
           <header className="flex flex-col gap-4 border-b border-line p-6 sm:flex-row sm:items-start sm:justify-between md:p-8">
             <div>
-              <div className="flex items-center gap-2"><LogoMark className="size-7" /><span className="font-display text-lg font-bold tracking-[-0.045em] text-graphite">akiba</span></div>
+              <div className="flex items-center gap-2"><LogoMark className="size-7" /><span className="font-display text-lg font-semibold tracking-[-0.02em] text-graphite">akiba</span></div>
               <h2 className="mt-5 text-[24px] font-semibold text-night">{name}</h2>
               <p className="text-[13px] text-ink-muted tabular">{client.data?.phone_number}</p>
               <p className="mt-1 font-mono text-[11px] text-ink-muted">Wallet {wallet.data ? wallet.data.id : <Skeleton className="inline-block h-3 w-40 align-middle" />}</p>
             </div>
             <div className="sm:text-right">
-              <p className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-emerald">Relevé de portefeuille</p>
+              <p className="text-[12px] font-medium text-emerald">Relevé de portefeuille</p>
               <p className="mt-2 text-[15px] font-medium text-ink">Du {fmtDay(period.from)}</p>
               <p className="text-[15px] font-medium text-ink">au {fmtDay(period.to)}</p>
               <p className="mt-2 text-[11.5px] text-ink-muted">Généré le {formatDateTime(generatedAt.toISOString())}</p>
@@ -182,7 +182,7 @@ export default function StatementPage({ params }: { params: Promise<{ id: string
               { label: "Solde de clôture", value: formatAmount(summary.closingBalance), strong: true },
             ].map((k, i) => (
               <div key={k.label} className={`p-5 md:p-6 ${i % 2 ? "border-l border-line" : ""} ${i >= 2 ? "border-t border-line md:border-t-0" : ""} ${i === 2 ? "md:border-l" : ""} ${k.strong ? "bg-night text-paper" : ""}`}>
-                <dt className={`text-[11px] uppercase tracking-[0.14em] ${k.strong ? "text-night-muted" : "text-ink-muted"}`}>{k.label}</dt>
+                <dt className={`text-[12px] font-medium ${k.strong ? "text-night-muted" : "text-ink-muted"}`}>{k.label}</dt>
                 <dd className={`mt-1 font-display text-[22px] font-semibold tabular ${k.strong ? "text-paper" : (k.tone ?? "text-ink")}`}>{k.value}</dd>
               </div>
             ))}

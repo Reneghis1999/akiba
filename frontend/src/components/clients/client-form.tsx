@@ -48,7 +48,7 @@ function Section({ index, title, description, children }: { index: string; title
     <fieldset className="grid gap-6 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-12">
       <legend className="sr-only">{title}</legend>
       <div className="lg:col-span-4">
-        <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-emerald">{index}</p>
+        <p className="text-[12px] font-medium text-emerald">{index}</p>
         <h2 className="mt-2 text-lg font-semibold text-ink">{title}</h2>
         <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">{description}</p>
       </div>

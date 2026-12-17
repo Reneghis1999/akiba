@@ -27,15 +27,15 @@ export function Breadcrumbs({ items, className }: { items: Crumb[]; className?: 
   );
 }
 
-/** Editorial page header: index number, title, deck and actions. */
+/** Compact page header for the back-office: breadcrumbs, title, short description, actions. */
 export function PageHeader({
-  index,
   title,
   description,
   actions,
   crumbs,
   className,
 }: {
+  /** Kept for call-site compatibility; not displayed in the internal layout. */
   index?: string;
   title: React.ReactNode;
   description?: React.ReactNode;
@@ -44,15 +44,12 @@ export function PageHeader({
   className?: string;
 }) {
   return (
-    <header className={cn("mb-7 border-b border-line pb-6", className)}>
-      {crumbs && <Breadcrumbs items={crumbs} className="mb-4" />}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header className={cn("mb-6", className)}>
+      {crumbs && <Breadcrumbs items={crumbs} className="mb-2" />}
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0">
-          {index && (
-            <p className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.2em] text-emerald">{index}</p>
-          )}
-          <h1 className="text-[28px] leading-[1.05] font-semibold text-ink md:text-[34px]">{title}</h1>
-          {description && <p className="mt-2 max-w-2xl text-[15px] leading-relaxed text-ink-muted">{description}</p>}
+          <h1 className="text-[22px] leading-tight font-semibold text-ink">{title}</h1>
+          {description && <div className="mt-1 max-w-3xl text-[13.5px] leading-relaxed text-ink-muted">{description}</div>}
         </div>
         {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
       </div>
@@ -60,12 +57,39 @@ export function PageHeader({
   );
 }
 
-/** Section label used between ledger blocks. */
+/** Section label inside a page or a panel. */
 export function SectionTitle({ children, aside, className }: { children: React.ReactNode; aside?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("mb-3 flex items-baseline justify-between gap-4", className)}>
-      <h2 className="font-display text-[17px] font-semibold text-ink">{children}</h2>
+      <h2 className="text-[15px] font-semibold text-ink">{children}</h2>
       {aside && <div className="text-[13px] text-ink-muted">{aside}</div>}
     </div>
+  );
+}
+
+/** White working surface with an optional header row — the base block of every screen. */
+export function Panel({
+  title,
+  aside,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title?: React.ReactNode;
+  aside?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={cn("rounded-[var(--radius-md)] border border-line bg-paper", className)}>
+      {title && (
+        <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3">
+          <h2 className="text-[14px] font-semibold text-ink">{title}</h2>
+          {aside && <div className="text-[12.5px] text-ink-muted">{aside}</div>}
+        </div>
+      )}
+      <div className={cn("p-4", bodyClassName)}>{children}</div>
+    </section>
   );
 }

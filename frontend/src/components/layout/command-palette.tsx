@@ -140,8 +140,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
               {!searching && query.trim().length === 1 && <li className="px-4 py-2 text-[13px] text-ink-muted">Saisissez au moins 2 caractères.</li>}
               {items.map((item, index) => (
                 <li key={`${item.kind}-${item.id}`}>
-                  {index === 0 && item.kind === "client" && <p className="px-4 pt-1 pb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">Clients</p>}
-                  {index === firstActionIndex && <p className="px-4 pt-2 pb-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">Actions</p>}
+                  {index === 0 && item.kind === "client" && <p className="px-4 pt-1 pb-1.5 text-[12px] font-medium text-ink-muted">Clients</p>}
+                  {index === firstActionIndex && <p className="px-4 pt-2 pb-1.5 text-[12px] font-medium text-ink-muted">Actions</p>}
                   <div
                     id={`palette-${item.kind}-${item.id}`}
                     role="option"
@@ -152,7 +152,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                     className={cn("mx-2 flex cursor-pointer items-center gap-3 rounded-[6px] px-2.5 py-2", index === active ? "bg-canvas" : "")}
                   >
                     {item.kind === "client" ? (
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite font-display text-[12px] font-bold text-paper">{item.badge}</span>
+                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite font-display text-[12px] font-semibold text-paper">{item.badge}</span>
                     ) : (
                       <span className="grid size-8 shrink-0 place-items-center rounded-[6px] border border-line text-graphite">
                         <item.icon className="size-4" aria-hidden />

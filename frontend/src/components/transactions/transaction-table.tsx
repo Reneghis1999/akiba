@@ -51,7 +51,7 @@ export function TransactionTable({
           {transactions.map((t) => (
             <tr key={t.id} className="group relative border-b border-line transition-colors hover:bg-paper">
               <td className="py-3 pr-4">
-                <Link href={`/dashboard/transactions/${t.id}`} className="font-mono text-[12.5px] text-graphite after:absolute after:inset-0 hover:underline">
+                <Link href={`/dashboard/transactions/${t.id}`} className="whitespace-nowrap font-mono text-[12.5px] text-graphite after:absolute after:inset-0 hover:underline">
                   {t.reference}
                 </Link>
               </td>

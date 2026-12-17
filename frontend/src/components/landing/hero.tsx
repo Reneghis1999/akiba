@@ -15,11 +15,11 @@ export function Hero() {
     <section className="relative overflow-hidden border-b border-line">
       <div className="mx-auto grid max-w-[1240px] gap-12 px-5 pt-14 pb-16 md:px-8 lg:grid-cols-12 lg:gap-8 lg:pt-20 lg:pb-24">
         <div className="lg:col-span-7">
-          <p className="mb-6 inline-flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.22em] text-graphite">
+          <p className="mb-6 inline-flex items-center gap-3 text-[12px] font-medium text-graphite">
             <span className="h-px w-8 bg-emerald" aria-hidden />
             Back-office fintech · FCFA
           </p>
-          <h1 className="text-[44px] leading-[0.95] font-bold tracking-[-0.045em] text-night sm:text-[64px] lg:text-[86px]">
+          <h1 className="text-[44px] leading-[0.95] font-semibold tracking-[-0.02em] text-night sm:text-[64px] lg:text-[86px]">
             Chaque opération,
             <br />
             <span className="text-emerald">à sa place.</span>
@@ -45,7 +45,7 @@ export function Hero() {
             {/* Ledger panel */}
             <div className="relative rounded-[10px] bg-night p-6 pb-8 text-paper">
               <div className="mb-6 flex items-center justify-between">
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.2em] text-mist/70">Parcours opérateur</span>
+                <span className="text-[12px] font-medium text-mist/70">Parcours opérateur</span>
                 <span className="size-2 rounded-full bg-emerald" />
               </div>
               <ol className="space-y-0">
@@ -64,8 +64,8 @@ export function Hero() {
             {/* Receipt slip */}
             <div className="absolute -bottom-40 -left-4 w-[78%] rotate-[-2.5deg] rounded-[6px] bg-paper shadow-[0_18px_40px_-24px_rgba(10,10,10,0.55)] sm:-left-10">
               <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <span className="font-display text-[15px] font-bold tracking-[-0.04em] text-graphite">akiba</span>
-                <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">Reçu · Dépôt</span>
+                <span className="font-display text-[15px] font-semibold tracking-[-0.02em] text-graphite">akiba</span>
+                <span className="text-[12px] font-medium text-ink-muted">Reçu · Dépôt</span>
               </div>
               <div className="space-y-2 px-4 py-3.5">
                 {["Référence", "Client", "Montant", "Agent"].map((l) => (
@@ -92,8 +92,8 @@ export function Hero() {
 
       <div className="border-t border-line bg-mist">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-baseline gap-x-6 gap-y-1 px-5 py-4 md:px-8">
-          <span className="font-display text-xl font-bold tracking-[-0.04em] text-night">akiba</span>
-          <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-graphite/70">swahili · nom</span>
+          <span className="font-display text-xl font-semibold tracking-[-0.02em] text-night">akiba</span>
+          <span className="text-[12px] font-medium text-graphite/70">swahili · nom</span>
           <span className="text-[15px] text-night">épargne ; réserve de valeur mise de côté.</span>
         </div>
       </div>

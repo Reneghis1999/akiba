@@ -16,9 +16,9 @@ export function TopBar({ onLogout }: { onLogout: () => void }) {
   const section = sectionFor(pathname);
 
   return (
-    <header className="no-print sticky top-0 z-20 hidden h-14 items-center gap-4 border-b border-line bg-canvas/95 px-10 backdrop-blur-[2px] lg:flex">
+    <header className="no-print sticky top-0 z-20 hidden h-14 items-center gap-4 border-b border-line bg-paper px-8 lg:flex">
       <p className="flex min-w-0 items-center gap-2 text-[13px]">
-        <span className="font-mono text-[11px] uppercase tracking-[0.18em] text-ink-muted">AKIBA</span>
+        <span className="text-ink-muted">AKIBA</span>
         <span className="text-line-strong" aria-hidden>/</span>
         <span className="truncate font-medium text-ink">{section?.label ?? "Espace de travail"}</span>
       </p>
@@ -33,7 +33,7 @@ export function TopBar({ onLogout }: { onLogout: () => void }) {
             aria-haspopup="menu"
             className="flex items-center gap-2.5 rounded-[6px] py-1 pr-1.5 pl-1 hover:bg-mist"
           >
-            <span className="grid size-8 place-items-center rounded-full bg-night font-display text-[12px] font-bold text-paper">{initials(user)}</span>
+            <span className="grid size-8 place-items-center rounded-full bg-night text-[11.5px] font-semibold text-paper">{initials(user)}</span>
             <span className="text-left leading-tight">
               <span className="block max-w-[180px] truncate text-[13px] font-medium text-ink">{fullName(user) || user.email}</span>
               <span className="block text-[11.5px] text-ink-muted">{ROLE_LABEL[user.role]}</span>

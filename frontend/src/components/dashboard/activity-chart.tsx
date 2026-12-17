@@ -61,7 +61,6 @@ export function ActivityChart({ data, className, tone = "light" }: { data: Daily
       <figcaption className={cn("mt-7 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px]", night ? "text-night-muted" : "text-ink-muted")}>
         <span className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-[2px]", night ? "bg-emerald-bright" : "bg-emerald")} />Dépôts</span>
         <span className="inline-flex items-center gap-1.5"><span className={cn("size-2 rounded-[2px]", night ? "bg-paper/55" : "bg-night")} />Retraits</span>
-        <span>{data.length} derniers jours · heure de Lomé</span>
       </figcaption>
       <table className="sr-only">
         <caption>Activité quotidienne</caption>

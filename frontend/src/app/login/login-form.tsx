@@ -58,7 +58,7 @@ export function LoginForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
+    <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
       {params.get("expired") && !serverError && (
         <InlineNotice tone="warning">Votre session a expiré. Reconnectez-vous pour reprendre.</InlineNotice>
       )}
@@ -69,7 +69,7 @@ export function LoginForm() {
       )}
 
       <Field label="Email professionnel" error={errors.email?.message} required>
-        {(p) => <Input {...p} {...register("email")} type="email" autoComplete="username" inputMode="email" placeholder="prenom.nom@entreprise.com" />}
+        {(p) => <Input {...p} {...register("email")} type="email" autoComplete="username" inputMode="email" placeholder="prenom.nom@akiba.tg" />}
       </Field>
 
       <Field label="Mot de passe" error={errors.password?.message} required>
@@ -89,13 +89,13 @@ export function LoginForm() {
         )}
       </Field>
 
-      <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+      <Button type="submit" className="h-11 w-full" loading={isSubmitting}>
         {isSubmitting ? "Connexion…" : "Se connecter"}
         {!isSubmitting && <ArrowRight className="size-4" aria-hidden />}
       </Button>
 
       <p className="text-[12.5px] leading-relaxed text-ink-muted">
-        Les comptes sont créés par un administrateur AKIBA. En cas d&apos;oubli du mot de passe, contactez-le.
+        Mot de passe oublié ou compte bloqué : contactez un administrateur AKIBA.
       </p>
     </form>
   );

@@ -34,7 +34,7 @@ export function ClientPicker({ onSelect, autoFocus, className }: { onSelect: (c:
             {clients.data.results.map((c) => (
               <li key={c.id}>
                 <button onClick={() => onSelect(c)} className="flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-paper focus-visible:bg-paper">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-display text-[12px] font-bold text-night">{initials(c)}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-display text-[12px] font-semibold text-night">{initials(c)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium text-ink">{fullName(c)}</span>
                     <span className="block truncate text-[12.5px] text-ink-muted tabular">{c.phone_number}</span>

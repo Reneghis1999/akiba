@@ -57,17 +57,17 @@ export function WalletsView() {
       {dashboard.data && (
         <dl className="mb-8 grid grid-cols-2 border-y border-line sm:grid-cols-3">
           <div className="py-4 pr-4">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">Encours total</dt>
+            <dt className="text-[12px] font-medium text-ink-muted">Encours total</dt>
             <dd className="mt-1 font-display text-[26px] leading-tight font-semibold text-night">
               <Amount value={dashboard.data.total_balance} />
             </dd>
           </div>
           <div className="border-l border-line py-4 pl-4">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">Wallets</dt>
+            <dt className="text-[12px] font-medium text-ink-muted">Wallets</dt>
             <dd className="mt-1 font-display text-[26px] leading-tight font-semibold text-night tabular">{dashboard.data.total_wallets}</dd>
           </div>
           <div className="col-span-2 border-t border-line py-4 sm:col-span-1 sm:border-t-0 sm:border-l sm:pl-4">
-            <dt className="text-[11px] uppercase tracking-[0.14em] text-ink-muted">Périmètre</dt>
+            <dt className="text-[12px] font-medium text-ink-muted">Périmètre</dt>
             <dd className="mt-1 text-[14px] text-ink">{dashboard.data.scope === "global" ? "Toute la plateforme" : "Vos clients"}</dd>
           </div>
         </dl>
@@ -99,7 +99,7 @@ export function WalletsView() {
             {data.results.map((w) => (
               <li key={w.id} className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_12rem_11rem_5rem]">
                 <Link href={`/dashboard/clients/${w.client.id}#wallet`} className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-display text-[11.5px] font-bold text-night">{initials(w.client)}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-display text-[11.5px] font-semibold text-night">{initials(w.client)}</span>
                   <span className="min-w-0">
                     <span className="flex items-center gap-2">
                       <span className="truncate font-medium text-ink hover:underline">{w.client.full_name}</span>

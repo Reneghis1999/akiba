@@ -53,7 +53,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (me.isPending) {
     return (
       <div className="flex min-h-dvh" aria-busy="true">
-        <div className="hidden w-[264px] bg-night lg:block" />
+        <div className="hidden w-[240px] bg-night lg:block" />
         <div className="flex-1 p-8">
           <Skeleton className="h-8 w-64" />
           <Skeleton className="mt-6 h-40 w-full max-w-3xl" />
@@ -82,8 +82,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionProvider user={me.data}>
-      <div className="min-h-dvh lg:pl-[264px] print:pl-0">
-        <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[264px] bg-night lg:block">
+      <div className="min-h-dvh lg:pl-[240px] print:pl-0">
+        <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[240px] bg-night lg:block">
           <SidebarContent onOpenPalette={openPalette} onLogout={onLogout} />
         </aside>
 
@@ -93,7 +93,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </button>
           <Link href="/dashboard" aria-label="Tableau de bord" className="flex items-center gap-2">
             <LogoMark className="size-7" />
-            <span className="font-display text-lg font-bold tracking-[-0.045em] text-graphite">akiba</span>
+            <span className="text-[15px] font-semibold text-ink">AKIBA</span>
           </Link>
           <button onClick={openPalette} className="ml-auto rounded p-2 text-graphite" aria-label="Recherche rapide">
             <Search className="size-5" />
@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarContent onNavigate={() => setDrawer(false)} onOpenPalette={openPalette} onLogout={onLogout} />
         </Drawer>
 
-        <main id="contenu" className="mx-auto w-full max-w-[1280px] px-4 pt-6 pb-16 sm:px-6 lg:px-10 lg:pt-8 print:max-w-none print:p-0">
+        <main id="contenu" className="mx-auto w-full max-w-[1400px] px-4 pt-5 pb-12 sm:px-6 lg:px-8 lg:pt-6 print:max-w-none print:p-0">
           {children}
         </main>
       </div>
