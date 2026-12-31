@@ -2,18 +2,20 @@
 # Prepares the database, then hands over to the container command.
 set -e
 
-echo "[akiba] attente de PostgreSQL ${POSTGRES_HOST:-localhost}:${POSTGRES_PORT:-5432}…"
+echo "[akiba] attente de PostgreSQL…"
 python - <<'PY'
 import os, sys, time
 import psycopg
-dsn = dict(
+# Same rule as config/settings.py: DATABASE_URL, when set, replaces every POSTGRES_* variable.
+url = os.getenv("DATABASE_URL", "").strip()
+dsn = {"conninfo": url} if url else dict(
     host=os.getenv("POSTGRES_HOST", "localhost"),
     port=os.getenv("POSTGRES_PORT", "5432"),
     dbname=os.getenv("POSTGRES_DB", "akiba"),
     user=os.getenv("POSTGRES_USER", "akiba"),
     password=os.getenv("POSTGRES_PASSWORD", ""),
-    connect_timeout=3,
 )
+dsn["connect_timeout"] = 3
 for attempt in range(30):
     try:
         psycopg.connect(**dsn).close()

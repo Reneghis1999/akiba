@@ -81,15 +81,9 @@ est servi par Django sur `/api/docs/`.
 
 ## Déploiement Vercel
 
-1. Importer le dépôt `reneghis1999/akiba` dans Vercel, projet **akiba-fintech**.
-2. *Root Directory* : `frontend` · *Framework* : Next.js · *Production Branch* : `main`.
-3. Variable `AKIBA_API_URL` (Production et Preview) = URL **publique HTTPS** du backend Django.
-4. Déployer, puis vérifier le domaine `akiba-fintech.vercel.app` dans *Settings → Domains*.
-
-Un backend qui tourne seulement sur `localhost` n'est pas joignable depuis Vercel : il faut
-l'héberger (VPS, Railway, Render, Fly.io…) ou l'exposer temporairement par un tunnel.
-Côté Django : ajouter l'hôte public à `ALLOWED_HOSTS`. CORS n'est pas nécessaire, les appels
-partent du serveur Next.js.
+L'interface et Django sont publiés ensemble depuis la racine du dépôt, voir
+[`docs/VERCEL.md`](../docs/VERCEL.md). `AKIBA_API_URL` y est fournie par Vercel. CORS n'est pas
+nécessaire, les appels partent du serveur Next.js.
 
 ## Docker
 

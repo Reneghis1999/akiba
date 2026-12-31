@@ -52,7 +52,7 @@ backend/
   dashboard/      agrégats (7 requêtes SQL quel que soit le volume)
 frontend/         Next.js 16, voir frontend/README.md
 design-system/    couleurs, typographie et règles d'interface (akiba/MASTER.md)
-docs/             AUDIT.md, PRODUCTION.md, captures
+docs/             AUDIT.md, PRODUCTION.md, VERCEL.md, captures
 .claude/skills/   skill UI/UX Pro Max, utilisé par Claude Code
 ```
 
@@ -139,6 +139,7 @@ Avec Docker, un seul fichier : `.env` à la racine (modèle : `.env.example`). S
 | `AKIBA_LOGIN_THROTTLE` / `AKIBA_LOGIN_SERVER_THROTTLE` | `10/min` / `60/min` | tentatives de connexion par compte / au total |
 | `AKIBA_MAX_OPERATION_AMOUNT` | `10000000` | plafond d'une opération (FCFA) |
 | `AKIBA_API_URL` (frontend) | `http://backend:8000` sous Docker | adresse de Django, lue par le serveur Next.js seulement |
+| `DATABASE_URL` | vide | adresse d'une base hébergée ; remplace alors toutes les variables `POSTGRES_*` |
 
 Aucun secret n'est exposé au navigateur ni placé dans une variable `NEXT_PUBLIC_*`.
 
@@ -231,7 +232,7 @@ AKIBA_ADMIN_EMAIL=admin@akiba.local AKIBA_ADMIN_PASSWORD='…' npm run test:e2e
 
 | Suite | Contenu |
 |---|---|
-| Backend (80 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
+| Backend (85 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
 | Frontend (31 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
 | Bout en bout (13 tests) | journée complète d'un guichet (de la création de l'agent au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
 
@@ -248,10 +249,10 @@ supprimer : ne les lancez jamais sur une base de production.
 * Transactions immuables, garanti par le modèle **et** par un trigger PostgreSQL.
 * Aucun secret dans Git : `.env` est ignoré, seuls les `.env.example` sont versionnés.
 
-## Déploiement du frontend sur Vercel
+## Déploiement sur Vercel
 
-Voir [`frontend/README.md`](frontend/README.md) : *Root Directory* `frontend`, variable
-`AKIBA_API_URL` pointant vers l'URL publique HTTPS du backend.
+Interface, API et base dans un seul projet Vercel, sans adresse publique pour Django :
+voir [`docs/VERCEL.md`](docs/VERCEL.md). Sur son propre serveur : [`docs/PRODUCTION.md`](docs/PRODUCTION.md).
 
 ## Concevoir l'interface avec le skill UI/UX Pro Max
 

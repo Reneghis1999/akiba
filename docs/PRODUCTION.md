@@ -1,4 +1,4 @@
-# AKIBA en production
+# AKIBA en production sur son propre serveur
 
 La configuration de production est séparée de celle du développement : `docker-compose.prod.yml`
 se superpose à `docker-compose.yml`.
@@ -119,8 +119,6 @@ docker exec -it akiba-backend python manage.py changepassword agent@example.com
 * Les durées de session (`JWT_ACCESS_MINUTES`, `JWT_REFRESH_HOURS`) sont reprises dans
   `frontend/src/lib/server/session.ts` : modifiez les deux ensemble.
 
-## Frontend sur Vercel
+## Et sur Vercel ?
 
-Possible à la place du conteneur frontend, voir [`frontend/README.md`](../frontend/README.md).
-Le backend doit alors être hébergé ailleurs, derrière sa propre adresse HTTPS, avec
-`DJANGO_SECURE_SSL_REDIRECT=True` et cette adresse dans `DJANGO_ALLOWED_HOSTS`.
+Même architecture, sans serveur à entretenir : voir [`VERCEL.md`](VERCEL.md).

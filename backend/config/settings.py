@@ -13,6 +13,7 @@ import sys
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
+from psycopg.conninfo import conninfo_to_dict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -28,11 +29,16 @@ def env_bool(name: str, default: str) -> bool:
     return os.getenv(name, default).strip().lower() in {"1", "true", "yes", "on"}
 
 
+# On Vercel, Django is a private service: only the frontend service reaches it, over an
+# internal address chosen by Vercel for each deployment (see vercel.json).
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+
 # ============================================================
 # SECURITY
 # ============================================================
 
-DEBUG = env_bool("DJANGO_DEBUG", "True")
+DEBUG = env_bool("DJANGO_DEBUG", "False" if ON_VERCEL else "True")
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
@@ -40,13 +46,14 @@ if not SECRET_KEY:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False.")
     SECRET_KEY = "django-insecure-development-only-key"
 
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+# The internal Vercel address is not known in advance, and nobody else can reach it.
+ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if ON_VERCEL else "localhost,127.0.0.1")
 
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", "True")
+    SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", "False" if ON_VERCEL else "True")
     SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SESSION_COOKIE_SECURE = True
@@ -128,16 +135,40 @@ ASGI_APPLICATION = "config.asgi.application"
 # DATABASE
 # ============================================================
 
+def database_from_url(url: str) -> dict:
+    """Django settings for a hosted PostgreSQL such as Neon, encrypted unless the URL says otherwise."""
+    params = conninfo_to_dict(url)
+    return {
+        "NAME": params.pop("dbname", ""),
+        "USER": params.pop("user", ""),
+        "PASSWORD": params.pop("password", ""),
+        "HOST": params.pop("host", ""),
+        "PORT": params.pop("port", ""),
+        "OPTIONS": {"sslmode": "require", **params},
+        # Hosted poolers share connections between transactions: no cursor may outlive one.
+        "DISABLE_SERVER_SIDE_CURSORS": True,
+    }
+
+
+# DATABASE_URL, when set, replaces every POSTGRES_* variable.
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "akiba"),
-        "USER": os.getenv("POSTGRES_USER", "akiba"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "akiba"),
-        "HOST": os.getenv("POSTGRES_HOST", "localhost"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": int(os.getenv("POSTGRES_CONN_MAX_AGE", "60")),
         "CONN_HEALTH_CHECKS": True,
+        **(
+            database_from_url(DATABASE_URL)
+            if DATABASE_URL
+            else {
+                "NAME": os.getenv("POSTGRES_DB", "akiba"),
+                "USER": os.getenv("POSTGRES_USER", "akiba"),
+                "PASSWORD": os.getenv("POSTGRES_PASSWORD", "akiba"),
+                "HOST": os.getenv("POSTGRES_HOST", "localhost"),
+                "PORT": os.getenv("POSTGRES_PORT", "5432"),
+            }
+        ),
     }
 }
 
