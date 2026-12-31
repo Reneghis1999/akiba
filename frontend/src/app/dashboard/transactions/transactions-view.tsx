@@ -1,156 +1,203 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, ReceiptText, UserRound, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, UserRound, X } from "lucide-react";
 
+import { AgentFilter } from "@/components/agents/agent-filter";
 import { ClientPicker } from "@/components/clients/client-picker";
 import { TransactionTable } from "@/components/transactions/transaction-table";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { Input } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/field";
 import { Dialog } from "@/components/ui/overlay";
 import { PageHeader } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented } from "@/components/ui/segmented";
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState } from "@/components/ui/states";
+import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/states";
 import { useClient, useTransactions } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useUrlState } from "@/hooks/use-url-state";
-import { cn } from "@/lib/cn";
-import { dayKey, fullName } from "@/lib/format";
-import { TRANSACTIONS_PAGE_SIZE } from "@/lib/transactions";
+import { dayKey } from "@/lib/format";
+import { matchPreset, PERIOD_LABEL, presetPeriod, type PeriodPreset } from "@/lib/periods";
 import { useSession } from "@/providers/session-provider";
-import { AgentFilter } from "@/components/agents/agent-filter";
 import type { TransactionType } from "@/types/api";
 
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const PAGE_SIZE = 15;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function TransactionsView() {
   const user = useSession();
+  const isAdmin = user.role === "ADMIN";
   const { params, set } = useUrlState();
-  const [picker, setPicker] = useState(false);
-
-  const page = Math.max(1, Number(params.get("page")) || 1);
-  const typeParam = params.get("type");
-  const type: TransactionType | undefined = typeParam === "DEPOSIT" || typeParam === "WITHDRAWAL" ? typeParam : undefined;
-  const clientId = params.get("client") ?? undefined;
-  const agentId = user.role === "ADMIN" ? (params.get("agent") ?? undefined) : undefined;
-  const from = DATE_RE.test(params.get("from") ?? "") ? params.get("from")! : undefined;
-  const to = DATE_RE.test(params.get("to") ?? "") ? params.get("to")! : undefined;
-
-  const [search, setSearch] = useState(params.get("q") ?? "");
-  const debounced = useDebounced(search.trim(), 300);
-  useEffect(() => {
-    if ((params.get("q") ?? "") !== debounced) set({ q: debounced, page: null });
-  }, [debounced, params, set]);
-
-  const list = useTransactions({
-    page,
-    type,
-    client: clientId,
-    performed_by: agentId,
-    search: params.get("q") ?? undefined,
-    created_after: from,
-    created_before: to,
-  });
-  const client = useClient(clientId);
-  const filtered = !!(type || clientId || agentId || from || to || params.get("q"));
   const today = dayKey(new Date());
 
+  const page = Math.max(1, Number(params.get("page")) || 1);
+  const rawType = params.get("type");
+  const type = rawType === "DEPOSIT" || rawType === "WITHDRAWAL" ? rawType : "ALL";
+  const agent = params.get("agent") ?? "";
+  const clientId = params.get("client") ?? undefined;
+  const from = DATE.test(params.get("from") ?? "") ? params.get("from")! : "";
+  const to = DATE.test(params.get("to") ?? "") ? params.get("to")! : "";
+  const urlSearch = params.get("q") ?? "";
+
+  const [search, setSearch] = useState(urlSearch);
+  const [picking, setPicking] = useState(false);
+  const [custom, setCustom] = useState(false);
+  const debounced = useDebounced(search.trim(), 250);
+  useEffect(() => {
+    if (debounced !== urlSearch) set({ q: debounced || null, page: null });
+    // Only the typed text drives the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debounced]);
+
+  const reversed = !!from && !!to && from > to;
+  const client = useClient(clientId);
+  const transactions = useTransactions(
+    {
+      page,
+      page_size: PAGE_SIZE,
+      type: type === "ALL" ? undefined : type,
+      client: clientId,
+      performed_by: isAdmin && agent ? agent : undefined,
+      search: urlSearch,
+      created_after: from || undefined,
+      created_before: to || undefined,
+    },
+    !reversed,
+  );
+
+  const hasPeriod = !!from || !!to;
+  const preset = hasPeriod && !custom ? matchPreset({ date_from: from, date_to: to }, today) : null;
+  const period = custom || (hasPeriod && !preset) ? "custom" : (preset ?? "all");
+  const filtered = type !== "ALL" || !!agent || !!clientId || hasPeriod || !!urlSearch;
+  const clear = () => {
+    setSearch("");
+    setCustom(false);
+    set({ q: null, type: null, agent: null, client: null, from: null, to: null, page: null });
+  };
+
   return (
-    <div>
+    <>
       <PageHeader
-        index="04 — Journal"
+        crumbs={[{ label: "Transactions" }]}
         title="Transactions"
-        description={
-          user.role === "ADMIN"
-            ? "Journal de toutes les opérations de la plateforme. Une opération validée ne se modifie pas et ne se supprime pas."
-            : "L'historique complet des clients de votre portefeuille. Une opération validée ne se modifie pas et ne se supprime pas."
-        }
         actions={
-          <ButtonLink href="/dashboard/transactions/new">
-            <Plus className="size-4" aria-hidden /> Nouvelle opération
-          </ButtonLink>
+          <>
+            <ButtonLink href="/dashboard/transactions/new?type=WITHDRAWAL" variant="withdrawal">
+              <ArrowUpRight className="size-4" aria-hidden /> Retrait
+            </ButtonLink>
+            <ButtonLink href="/dashboard/transactions/new?type=DEPOSIT">
+              <ArrowDownLeft className="size-4" aria-hidden /> Dépôt
+            </ButtonLink>
+          </>
         }
       />
 
-      <div className="mb-3 flex flex-col gap-3 lg:flex-row lg:items-center">
-        <SearchInput label="Rechercher une opération" value={search} onChange={setSearch} placeholder="Référence, nom ou téléphone du client" className="lg:max-w-sm lg:flex-1" />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <SearchInput className="min-w-60 flex-1 max-md:basis-full" label="Rechercher une transaction" placeholder="Référence, nom ou téléphone" value={search} onChange={setSearch} busy={!!search && transactions.isPlaceholderData} />
         <Segmented
           label="Type d'opération"
-          value={type ?? "ALL"}
-          onChange={(v) => set({ type: v === "ALL" ? null : v, page: null })}
+          value={type}
+          onChange={(v: "ALL" | TransactionType) => set({ type: v === "ALL" ? null : v, page: null })}
           options={[
-            { value: "ALL", label: "Toutes" },
+            { value: "ALL", label: "Tout" },
             { value: "DEPOSIT", label: "Dépôts" },
             { value: "WITHDRAWAL", label: "Retraits" },
           ]}
         />
-      </div>
-
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3 border-y border-line py-3">
-        <div className="flex items-center gap-2">
-          <label htmlFor="tx-from" className="text-[13px] text-ink-muted">Du</label>
-          <Input id="tx-from" type="date" value={from ?? ""} max={to ?? today} onChange={(e) => set({ from: e.target.value || null, page: null })} className="h-9 w-40" />
-          <label htmlFor="tx-to" className="text-[13px] text-ink-muted">au</label>
-          <Input id="tx-to" type="date" value={to ?? ""} min={from} max={today} onChange={(e) => set({ to: e.target.value || null, page: null })} className="h-9 w-40" />
-        </div>
-        {user.role === "ADMIN" && <AgentFilter id="tx-agent" value={agentId ?? ""} onChange={(v) => set({ agent: v, page: null })} />}
+        <Select
+          aria-label="Période"
+          className="w-44 max-md:min-w-40 max-md:flex-1"
+          value={period}
+          onChange={(e) => {
+            const value = e.target.value;
+            setCustom(value === "custom");
+            if (value === "all") set({ from: null, to: null, page: null });
+            else if (value !== "custom") {
+              const p = presetPeriod(value as PeriodPreset, today);
+              set({ from: p.date_from, to: p.date_to, page: null });
+            }
+          }}
+        >
+          <option value="all">Toutes les dates</option>
+          {(Object.keys(PERIOD_LABEL) as PeriodPreset[]).map((p) => (
+            <option key={p} value={p}>
+              {PERIOD_LABEL[p]}
+            </option>
+          ))}
+          <option value="custom">Dates au choix</option>
+        </Select>
         {clientId ? (
-          <span className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-night/25 bg-paper pl-3 pr-1 text-[13px]">
-            <UserRound className="size-3.5 text-graphite" aria-hidden />
-            {client.data ? fullName(client.data) : client.isError ? "Client inaccessible" : "Client…"}
-            <button onClick={() => set({ client: null, page: null })} className="rounded p-1 text-ink-muted hover:bg-canvas hover:text-ink" aria-label="Retirer le filtre client">
-              <X className="size-3.5" />
+          <span className="inline-flex h-10 items-center gap-2 rounded-control bg-royal-wash pr-1 pl-3 font-medium text-royal-deep max-md:h-11">
+            {client.data?.full_name ?? "Client choisi"}
+            <button type="button" onClick={() => set({ client: null, page: null })} aria-label="Retirer le filtre client" className="grid size-8 place-items-center rounded-control hover:bg-royal/10">
+              <X className="size-4" aria-hidden />
             </button>
           </span>
         ) : (
-          <Button variant="outline" size="md" className="h-9" onClick={() => setPicker(true)}>
-            <UserRound className="size-4" aria-hidden /> Client
+          <Button variant="outline" className="font-normal" onClick={() => setPicking(true)}>
+            <UserRound className="size-4 text-ink-soft" aria-hidden /> Choisir un client
           </Button>
         )}
+        {isAdmin && <AgentFilter value={agent} onChange={(v) => set({ agent: v, page: null })} className="w-48 max-md:min-w-40 max-md:flex-1" />}
         {filtered && (
-          <button
-            onClick={() => {
-              setSearch("");
-              set({ q: null, type: null, client: null, agent: null, from: null, to: null, page: null });
-            }}
-            className="text-[13px] font-medium text-graphite hover:underline"
-          >
-            Réinitialiser
-          </button>
+          <Button variant="ghost" onClick={clear} className="text-royal">
+            Tout effacer
+          </Button>
         )}
-        {list.data && <span className="text-[13px] text-ink-muted tabular lg:ml-auto">{list.data.count} opération{list.data.count > 1 ? "s" : ""}</span>}
       </div>
 
-      {list.isPending ? (
-        <SkeletonRows rows={8} />
-      ) : list.isError ? (
-        <ErrorState error={list.error} onRetry={() => list.refetch()} />
-      ) : list.data.results.length === 0 ? (
-        <EmptyState
-          icon={<ReceiptText className="size-6" />}
-          title={filtered ? "Aucune opération pour ces filtres" : "Aucune opération"}
-          description={filtered ? "Modifiez ou retirez les filtres." : "Les opérations validées par le serveur apparaîtront ici."}
-          action={!filtered ? <ButtonLink href="/dashboard/transactions/new" size="sm">Saisir une opération</ButtonLink> : undefined}
-        />
-      ) : (
-        <div className={cn("transition-opacity", list.isPlaceholderData && "opacity-60")}>
-          <TransactionTable transactions={list.data.results} />
-          <Pagination className="mt-5" page={page} pageSize={TRANSACTIONS_PAGE_SIZE} count={list.data.count} onPageChange={(p) => set({ page: p === 1 ? null : p })} disabled={list.isFetching} />
+      {period === "custom" && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2">
+            Du <Input type="date" className="w-40" value={from} max={to || today} onChange={(e) => set({ from: e.target.value || null, page: null })} />
+          </label>
+          <label className="flex items-center gap-2">
+            au <Input type="date" className="w-40" value={to} min={from || undefined} max={today} onChange={(e) => set({ to: e.target.value || null, page: null })} />
+          </label>
         </div>
       )}
 
-      <Dialog open={picker} onClose={() => setPicker(false)} title="Filtrer par client" description="Recherche sur le serveur.">
+      {reversed ? (
+        <InlineNotice tone="warning">La date de fin précède la date de début. Corrigez la période pour voir les transactions.</InlineNotice>
+      ) : (
+        <div className="rounded-panel border border-line bg-paper">
+          {transactions.isPending ? (
+            <SkeletonRows rows={10} />
+          ) : transactions.isError ? (
+            <ErrorState className="m-4" error={transactions.error} onRetry={() => transactions.refetch()} />
+          ) : transactions.data.results.length === 0 ? (
+            filtered ? (
+              <EmptyState
+                title="Aucune transaction ne correspond"
+                description="Élargissez la période ou retirez un filtre."
+                action={
+                  <Button variant="outline" onClick={clear}>
+                    Tout effacer
+                  </Button>
+                }
+              />
+            ) : (
+              <EmptyState title="Aucune transaction enregistrée" description="Le premier dépôt apparaîtra ici." action={<ButtonLink href="/dashboard/transactions/new?type=DEPOSIT">Nouveau dépôt</ButtonLink>} />
+            )
+          ) : (
+            <TransactionTable rows={transactions.data.results} dimmed={transactions.isPlaceholderData} />
+          )}
+          {transactions.data && <Pagination page={page} pageSize={PAGE_SIZE} count={transactions.data.count} disabled={transactions.isPlaceholderData} onPageChange={(p) => set({ page: p === 1 ? null : p })} />}
+        </div>
+      )}
+
+      <Dialog open={picking} onClose={() => setPicking(false)} title="Transactions d'un client">
         <ClientPicker
           autoFocus
+          listClassName="max-h-[46vh]"
           onSelect={(c) => {
+            setPicking(false);
             set({ client: c.id, page: null });
-            setPicker(false);
           }}
         />
       </Dialog>
-    </div>
+    </>
   );
 }

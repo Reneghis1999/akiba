@@ -1,289 +1,228 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Clock3, Command, History, Trash2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, UserPlus } from "lucide-react";
 
-import { OperationFlow } from "@/components/transactions/operation-flow";
-import { SignedAmount, Amount } from "@/components/ui/amount";
+import { ClientPicker } from "@/components/clients/client-picker";
+import { InactiveClientNotice, OperationFlow } from "@/components/transactions/operation-flow";
+import { TransactionTable } from "@/components/transactions/transaction-table";
+import { Figure } from "@/components/ui/amount";
 import { StatusBadge } from "@/components/ui/badge";
-import { SearchInput } from "@/components/ui/search-input";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { PageHeader, textLink } from "@/components/ui/page-header";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { useClient, useClients, useClientsById, useLastActivity, useWallet } from "@/hooks/queries";
-import { useDebounced } from "@/hooks/use-debounced";
+import { useClient, useClientsById, useTransactions, useWallet } from "@/hooks/queries";
 import { useUrlState } from "@/hooks/use-url-state";
 import { cn } from "@/lib/cn";
-import { fullName, initials, relativeDay, TYPE_LABEL } from "@/lib/format";
-import { clearRecent, getRecentServerSnapshot, getRecentSnapshot, pushRecent, removeRecent, subscribeRecent, type RecentEntry } from "@/lib/recent-clients";
+import { formatPhone } from "@/lib/format";
+import { getRecentServerSnapshot, getRecentSnapshot, pushRecent, subscribeRecent } from "@/lib/recent-clients";
 import type { Client, TransactionType } from "@/types/api";
+
+const RECENT_SHOWN = 4;
 
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
-  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+  return !!el?.closest("input,textarea,select,[contenteditable]");
 }
 
-function ResultRow({ client, active, onSelect, meta }: { client: Client; active: boolean; onSelect: () => void; meta?: React.ReactNode }) {
-  return (
-    <button
-      onClick={onSelect}
-      aria-pressed={active}
-      className={cn(
-        "flex w-full items-center gap-3 rounded-[6px] px-3 py-2.5 text-left transition-colors",
-        active ? "bg-graphite text-paper" : "hover:bg-paper",
-      )}
-    >
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-full font-display text-[12px] font-semibold", active ? "bg-mist text-night" : "bg-mist text-night")}>{initials(client)}</span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-medium">{fullName(client)}</span>
-        <span className={cn("block truncate text-[12.5px] tabular", active ? "text-mist/75" : "text-ink-muted")}>{client.phone_number}</span>
-      </span>
-      {meta}
-      {!client.is_active && !active && <StatusBadge active={false} />}
-    </button>
-  );
+function Key({ children }: { children: React.ReactNode }) {
+  return <kbd className="inline-grid h-6 min-w-6 place-items-center rounded-control border border-line-strong bg-paper px-1.5 font-sans text-[13px] font-medium text-ink">{children}</kbd>;
 }
 
-function RecentList({ entries, selected, onSelect, onRemove }: { entries: RecentEntry[]; selected?: string; onSelect: (c: Client) => void; onRemove: (id: string) => void }) {
-  const map = useClientsById(entries.map((e) => e.id));
-  return (
-    <ul className="space-y-0.5">
-      {entries.map((e) => {
-        const entry = map.get(e.id);
-        if (entry?.loading) return <li key={e.id} className="px-3 py-2.5"><Skeleton className="h-9 w-full" /></li>;
-        if (!entry?.client) {
-          return (
-            <li key={e.id} className="flex items-center justify-between px-3 py-2 text-[12.5px] text-ink-muted">
-              Client inaccessible
-              <button onClick={() => onRemove(e.id)} className="rounded p-1 hover:bg-mist/60" aria-label="Retirer de l'historique"><X className="size-3.5" /></button>
-            </li>
-          );
-        }
-        const client = entry.client;
-        return (
-          <li key={e.id}>
-            <ResultRow client={client} active={selected === client.id} onSelect={() => onSelect(client)} />
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
+const SHORTCUTS: [string, string][] = [
+  ["/", "Chercher un client"],
+  ["D", "Ouvrir un dépôt"],
+  ["R", "Ouvrir un retrait"],
+  ["Entrée", "Vérifier, puis confirmer"],
+  ["Échap", "Abandonner la saisie"],
+  ["N", "Client suivant"],
+];
 
-function SelectedClient({ client, onOperate, onClose }: { client: Client; onOperate: (t: TransactionType) => void; onClose: () => void }) {
+function Workspace({ client, operation, onOperation, onLeave }: { client: Client; operation: TransactionType | null; onOperation: (t: TransactionType | null) => void; onLeave: () => void }) {
   const wallet = useWallet(client.id);
-  const last = useLastActivity(client.id);
-  return (
-    <div className="overflow-hidden rounded-[10px] border border-line bg-paper">
-      <div className="flex items-start gap-4 border-b border-line p-5 md:p-6">
-        <span className="grid size-14 shrink-0 place-items-center rounded-full bg-graphite font-display text-[18px] font-semibold text-paper">{initials(client)}</span>
-        <div className="min-w-0 flex-1">
-          <h2 className="flex flex-wrap items-center gap-2 text-[24px] leading-tight font-semibold text-ink">
-            {fullName(client)} {!client.is_active && <StatusBadge active={false} />}
-          </h2>
-          <p className="mt-1 text-[14px] text-ink-muted tabular">{client.phone_number}</p>
-          <p className="mt-0.5 font-mono text-[11.5px] break-all text-ink-muted">{client.id}</p>
-        </div>
-        <button onClick={onClose} className="rounded p-1.5 text-ink-muted hover:bg-canvas hover:text-ink" aria-label="Fermer la fiche (Échap)">
-          <X className="size-5" />
-        </button>
-      </div>
-
-      <div className="grid sm:grid-cols-2">
-        <div className="border-b border-line p-5 sm:border-r sm:border-b-0 md:p-6">
-          <p className="text-[12px] font-medium text-ink-muted">Solde du wallet</p>
-          <div className="mt-2 min-h-10">
-            {wallet.isError ? (
-              <ErrorState error={wallet.error} compact onRetry={() => wallet.refetch()} />
-            ) : wallet.data ? (
-              <Amount value={wallet.data.balance} className="text-[28px] leading-none font-semibold text-night" />
-            ) : (
-              <Skeleton className="h-9 w-40" />
-            )}
-          </div>
-        </div>
-        <div className="p-5 md:p-6">
-          <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink-muted"><Clock3 className="size-3.5" aria-hidden />Dernière activité</p>
-          <div className="mt-2 min-h-10">
-            {last.isPending ? (
-              <Skeleton className="h-9 w-48" />
-            ) : last.isError ? (
-              <p className="text-[13px] text-ink-muted">Indisponible.</p>
-            ) : last.data ? (
-              <Link href={`/dashboard/transactions/${last.data.id}`} className="block hover:underline">
-                <SignedAmount value={last.data.amount} type={last.data.transaction_type} className="text-[18px]" />
-                <span className="block text-[12.5px] text-ink-muted">{TYPE_LABEL[last.data.transaction_type]} · {relativeDay(last.data.created_at)}</span>
-              </Link>
-            ) : (
-              <p className="text-[13px] text-ink-muted">Aucune opération visible.</p>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-2 border-t border-line bg-canvas/60 p-4">
-        <button onClick={() => onOperate("DEPOSIT")} className="group flex items-center justify-between rounded-[8px] bg-emerald px-4 py-4 text-left text-paper transition-colors hover:bg-emerald-deep">
-          <span className="flex items-center gap-2.5 font-semibold"><ArrowDownLeft className="size-5" aria-hidden />Dépôt</span>
-          <kbd className="rounded border border-white/30 px-1.5 font-mono text-[11px] text-white/80">D</kbd>
-        </button>
-        <button onClick={() => onOperate("WITHDRAWAL")} className="group flex items-center justify-between rounded-[8px] bg-graphite px-4 py-4 text-left text-paper transition-colors hover:bg-night">
-          <span className="flex items-center gap-2.5 font-semibold"><ArrowUpRight className="size-5" aria-hidden />Retrait</span>
-          <kbd className="rounded border border-white/30 px-1.5 font-mono text-[11px] text-white/80">R</kbd>
-        </button>
-      </div>
-      <div className="flex justify-between gap-3 px-5 py-3 text-[12.5px]">
-        <Link href={`/dashboard/clients/${client.id}`} className="font-medium text-graphite hover:underline">Fiche complète</Link>
-        <Link href={`/dashboard/clients/${client.id}/statement`} className="font-medium text-graphite hover:underline">Relevé</Link>
-      </div>
-    </div>
-  );
-}
-
-export function ExpressView() {
-  const { params, set } = useUrlState();
-  const selectedId = params.get("client") ?? undefined;
-  const opParam = params.get("op");
-  const operation: TransactionType | null = opParam === "DEPOSIT" || opParam === "WITHDRAWAL" ? opParam : null;
-
-  const [search, setSearch] = useState("");
-  const debounced = useDebounced(search.trim(), 200);
-  const searching = debounced.length >= 2;
-  const results = useClients({ page: 1, search: debounced, page_size: 10 }, searching);
-  const selected = useClient(selectedId);
-  const recent = useSyncExternalStore(subscribeRecent, getRecentSnapshot, getRecentServerSnapshot);
-  const searchRef = useRef<HTMLInputElement>(null);
-
-  // Record the consultation in the local "recent" store (ids only).
-  useEffect(() => {
-    if (selected.data) pushRecent(selected.data.id);
-  }, [selected.data]);
-
-  const select = useCallback((c: Client) => set({ client: c.id, op: null }), [set]);
-  const close = useCallback(() => {
-    set({ client: null, op: null });
-    requestAnimationFrame(() => searchRef.current?.focus());
-  }, [set]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "/" && !isTyping(e.target)) {
-        e.preventDefault();
-        searchRef.current?.focus();
-        return;
-      }
-      if (!selectedId || operation || isTyping(e.target)) return;
-      if (e.key === "d" || e.key === "D") set({ op: "DEPOSIT" });
-      if (e.key === "r" || e.key === "R") set({ op: "WITHDRAWAL" });
-      if (e.key === "Escape") close();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [selectedId, operation, set, close]);
+  const history = useTransactions({ client: client.id, page: 1, page_size: 5 });
 
   return (
     <div>
-      <header className="mb-5 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-[22px] leading-tight font-semibold text-ink">Guichet express</h1>
-          <p className="mt-1 text-[13.5px] text-ink-muted">Recherche client, solde et opération au comptoir, avec confirmation obligatoire.</p>
+      <button type="button" onClick={onLeave} className={cn(textLink, "mb-3 inline-flex h-11 items-center gap-1 lg:hidden")}>
+        <ArrowLeft className="size-4" aria-hidden /> Changer de client
+      </button>
+
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-b border-line-strong pb-5">
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-x-3 text-[24px] leading-tight font-semibold md:text-[28px]">
+            {client.full_name}
+            {!client.is_active && <StatusBadge active={false} />}
+          </h2>
+          <p className="tabular mt-1 text-ink-soft">
+            {formatPhone(client.phone_number)}
+            <Link href={`/dashboard/clients/${client.id}`} className={cn(textLink, "ml-3")}>
+              Fiche complète
+            </Link>
+          </p>
         </div>
-        <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-[12px] text-ink-muted" aria-label="Raccourcis clavier">
-          <li><kbd className="mr-1.5 inline-flex items-center gap-0.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink"><Command className="size-2.5" aria-hidden />K</kbd>recherche globale</li>
-          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">/</kbd>rechercher</li>
-          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">D</kbd>dépôt</li>
-          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">R</kbd>retrait</li>
-          <li><kbd className="mr-1.5 rounded border border-line bg-paper px-1.5 font-mono text-[10.5px] text-ink">Échap</kbd>fermer</li>
-        </ul>
-      </header>
+        <div className="sm:text-right">
+          <p className="text-[13px] text-ink-soft">Solde du wallet</p>
+          {wallet.data ? <Figure value={wallet.data.balance} className="text-[32px] leading-tight md:text-[44px]" /> : wallet.isError ? <p className="text-danger">Solde indisponible</p> : <Skeleton className="mt-1 h-10 w-48" />}
+        </div>
+      </div>
 
-      <div className="grid gap-5 lg:grid-cols-12">
-        <section aria-label="Recherche client" className={cn("lg:col-span-5", selectedId && "hidden lg:block")}>
-          <SearchInput
-            ref={searchRef}
-            label="Rechercher un client par nom ou téléphone"
-            value={search}
-            onChange={setSearch}
-            placeholder="Nom ou téléphone…"
-            kbd="/"
-            autoFocus={!selectedId}
-            className="[&_input]:h-12 [&_input]:text-[15px]"
-          />
-
-          <div className="mt-4">
-            {searching ? (
-              results.isPending ? (
-                <SkeletonRows rows={4} />
-              ) : results.isError ? (
-                <ErrorState error={results.error} compact onRetry={() => results.refetch()} />
-              ) : results.data.results.length === 0 ? (
-                <EmptyState title="Aucun client" description={`Rien ne correspond à « ${debounced} ».`} />
-              ) : (
-                <>
-                  <p className="mb-2 px-1 text-[12px] font-medium text-ink-muted">
-                    {results.data.count} résultat{results.data.count > 1 ? "s" : ""}
-                  </p>
-                  <ul className={cn("space-y-0.5", results.isPlaceholderData && "opacity-60")}>
-                    {results.data.results.map((c) => (
-                      <li key={c.id}>
-                        <ResultRow client={c} active={c.id === selectedId} onSelect={() => select(c)} />
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )
-            ) : recent.length > 0 ? (
-              <>
-                <div className="mb-2 flex items-center justify-between px-1">
-                  <p className="flex items-center gap-1.5 text-[12px] font-medium text-ink-muted"><History className="size-3" aria-hidden />Consultés récemment</p>
-                  <button
-                    onClick={clearRecent}
-                    className="inline-flex items-center gap-1 text-[12px] text-ink-muted hover:text-ink"
-                  >
-                    <Trash2 className="size-3" aria-hidden />Effacer
-                  </button>
-                </div>
-                <RecentList entries={recent} selected={selectedId} onSelect={select} onRemove={removeRecent} />
-                <p className="mt-3 px-1 text-[11.5px] text-ink-muted">Seuls les identifiants sont conservés sur ce poste, jamais les soldes ni les coordonnées.</p>
-              </>
-            ) : (
-              <p className="px-1 text-[13.5px] leading-relaxed text-ink-muted">Saisissez au moins deux caractères du nom ou du numéro de téléphone.</p>
-            )}
+      <div className="mt-5">
+        {!client.is_active ? (
+          <InactiveClientNotice />
+        ) : operation ? (
+          <div className="rounded-panel border border-line-strong bg-paper p-4 md:p-6">
+            <OperationFlow
+              key={`${client.id}-${operation}`}
+              client={client}
+              initialType={operation}
+              onCancel={() => onOperation(null)}
+              onNext={{ label: "Client suivant", run: onLeave }}
+            />
           </div>
-        </section>
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <Button size="lg" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("DEPOSIT")} aria-keyshortcuts="D">
+              <ArrowDownLeft className="size-6" aria-hidden /> Dépôt
+            </Button>
+            <Button size="lg" variant="withdrawal" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("WITHDRAWAL")} aria-keyshortcuts="R">
+              <ArrowUpRight className="size-6" aria-hidden /> Retrait
+            </Button>
+          </div>
+        )}
+      </div>
 
-        <section aria-label="Client sélectionné" className="lg:col-span-7">
-          {!selectedId ? (
-            <div className="flex h-full min-h-72 flex-col justify-center rounded-[10px] border border-dashed border-line p-8">
-              <p className="text-[16px] font-semibold text-ink">Aucun client sélectionné</p>
-              <p className="mt-2 max-w-md text-[14px] leading-relaxed text-ink-muted">
-                Retrouvez un client, vérifiez son solde, lancez un dépôt ou un retrait. Chaque opération passe par un récapitulatif et une confirmation.
-              </p>
+      <section className="mt-6 rounded-panel border border-line bg-paper">
+        <div className="flex min-h-12 items-center justify-between gap-4 border-b border-line px-4">
+          <h3 className="text-[16px] font-semibold">Dernières opérations</h3>
+          <Link href={`/dashboard/transactions?client=${client.id}`} className={textLink}>
+            Tout l&apos;historique
+          </Link>
+        </div>
+        {history.isPending ? (
+          <SkeletonRows rows={3} />
+        ) : history.isError ? (
+          <ErrorState className="m-4" compact error={history.error} onRetry={() => history.refetch()} />
+        ) : history.data.results.length === 0 ? (
+          <EmptyState title="Aucune opération" description="Le premier dépôt apparaîtra ici." />
+        ) : (
+          <TransactionTable rows={history.data.results} showClient={false} showReference={false} dimmed={history.isPlaceholderData} />
+        )}
+      </section>
+    </div>
+  );
+}
+
+/** Counter mode: one screen, one client at a time, everything reachable from the keyboard. */
+export function ExpressView() {
+  const { params, set } = useUrlState();
+  const clientId = params.get("client") ?? undefined;
+  const selected = useClient(clientId);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [operation, setOperation] = useState<TransactionType | null>(null);
+
+  const recent = useSyncExternalStore(subscribeRecent, getRecentSnapshot, getRecentServerSnapshot);
+  const recentIds = recent.slice(0, RECENT_SHOWN).map((r) => r.id);
+  const known = useClientsById(recentIds);
+  const suggested = useMemo(() => recentIds.map((id) => known.get(id)?.client).filter((c): c is Client => !!c), [recentIds, known]);
+
+  const choose = useCallback(
+    (c: Client) => {
+      setOperation(null);
+      set({ client: c.id });
+      (document.activeElement as HTMLElement | null)?.blur();
+    },
+    [set],
+  );
+
+  const leave = useCallback(() => {
+    setOperation(null);
+    set({ client: null });
+    requestAnimationFrame(() => searchRef.current?.focus());
+  }, [set]);
+
+  const loadedId = selected.data?.id;
+  useEffect(() => {
+    if (loadedId) pushRecent(loadedId);
+  }, [loadedId]);
+
+  const canOperate = !!selected.data?.is_active;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("[aria-modal='true']")) return;
+      // While an operation is being recorded, or its outcome is unknown, no key may hide it.
+      if (document.querySelector("[data-operation-locked]")) return;
+      if (e.key === "Escape" && operation) return setOperation(null);
+      if (isTyping(e.target)) return;
+      const k = e.key.toLowerCase();
+      if (k === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      } else if (k === "n" && clientId) {
+        e.preventDefault();
+        leave();
+      } else if ((k === "d" || k === "r") && canOperate && !operation) {
+        e.preventDefault();
+        setOperation(k === "d" ? "DEPOSIT" : "WITHDRAWAL");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canOperate, clientId, leave, operation]);
+
+  return (
+    <>
+      <PageHeader
+        title="Express"
+        crumbs={[{ label: "Express" }]}
+        className={cn(clientId && "max-lg:hidden")}
+        actions={
+          <ButtonLink href="/dashboard/clients/new" variant="outline">
+            <UserPlus className="size-4" aria-hidden /> Nouveau client
+          </ButtonLink>
+        }
+      />
+      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
+        <aside className={cn("lg:sticky lg:top-20 lg:self-start", clientId && "max-lg:hidden")}>
+          <ClientPicker inputRef={searchRef} autoFocus={!clientId} onSelect={choose} selectedId={clientId} suggested={suggested} listClassName="lg:max-h-[calc(100dvh-240px)]" />
+        </aside>
+
+        <div className={cn("min-w-0", !clientId && "max-lg:hidden")}>
+          {!clientId ? (
+            <div className="rounded-panel border border-dashed border-line-strong p-6">
+              <h2 className="text-[20px] font-semibold">Choisissez un client</h2>
+              <p className="mt-1 max-w-md text-ink-soft">Son solde, ses dernières opérations et les boutons de dépôt et de retrait s&apos;affichent ici.</p>
+              <dl className="mt-6 grid max-w-md grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
+                {SHORTCUTS.map(([k, label]) => (
+                  <div key={k} className="contents">
+                    <dt className="justify-self-start">
+                      <Key>{k}</Key>
+                    </dt>
+                    <dd>{label}</dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           ) : selected.isPending ? (
-            <SkeletonRows rows={5} />
+            <div role="status" aria-label="Chargement du client">
+              <Skeleton className="h-9 w-72" />
+              <Skeleton className="mt-6 h-20 w-full" />
+              <Skeleton className="mt-6 h-60 w-full" />
+            </div>
           ) : selected.isError ? (
-            <ErrorState error={selected.error} onRetry={() => selected.refetch()} />
-          ) : operation ? (
-            <div>
-              <button onClick={() => set({ op: null })} className="mb-3 text-[13px] font-medium text-graphite hover:underline">← Retour à la fiche express</button>
-              <OperationFlow
-                key={`${selected.data.id}-${operation}`}
-                client={selected.data}
-                initialType={operation}
-                compact
-                onChangeClient={close}
-                onFinished={() => pushRecent(selected.data.id)}
-              />
+            <div className="flex flex-col items-start gap-3">
+              <ErrorState error={selected.error} onRetry={() => selected.refetch()} className="w-full" />
+              <Button variant="outline" onClick={leave}>
+                Choisir un autre client
+              </Button>
             </div>
           ) : (
-            <>
-              <button onClick={close} className="mb-3 text-[13px] font-medium text-graphite hover:underline lg:hidden">← Recherche</button>
-              <SelectedClient client={selected.data} onOperate={(t) => set({ op: t })} onClose={close} />
-            </>
+            <Workspace client={selected.data} operation={operation} onOperation={setOperation} onLeave={leave} />
           )}
-        </section>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

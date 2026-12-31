@@ -27,7 +27,11 @@ export function Menu({
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector<HTMLElement>("button")?.focus();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -45,7 +49,7 @@ export function Menu({
           role="menu"
           aria-label={label}
           className={cn(
-            "absolute z-50 mt-2 min-w-52 overflow-hidden rounded-[8px] border border-line bg-paper py-1 shadow-[0_12px_32px_-16px_rgba(10,10,10,0.45)]",
+            "absolute z-50 mt-2 min-w-52 overflow-hidden rounded-panel border border-line-strong bg-paper py-1 shadow-menu",
             align === "end" ? "right-0" : "left-0",
             className,
           )}
@@ -58,4 +62,4 @@ export function Menu({
 }
 
 export const menuItemClass =
-  "flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-sm text-ink hover:bg-canvas focus:bg-canvas focus:outline-none";
+  "flex w-full items-center gap-2.5 min-h-10 px-3 py-2 text-left text-[14px] text-ink hover:bg-muted";

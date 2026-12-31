@@ -11,6 +11,14 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // Addresses of the previous version, kept for bookmarks.
+  async redirects() {
+    return [
+      { source: "/dashboard/receipts", destination: "/dashboard/documents", permanent: false },
+      { source: "/dashboard/receipts/:id", destination: "/dashboard/documents/receipts/:id", permanent: false },
+      { source: "/dashboard/wallets", destination: "/dashboard/clients?ordering=-balance", permanent: false },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

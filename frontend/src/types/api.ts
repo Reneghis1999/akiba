@@ -61,6 +61,13 @@ export interface CreateAgentPayload {
   role: UserRole;
 }
 
+/** `PATCH /users/{id}/` (ADMIN). The role is fixed at creation; the status has its own endpoints. */
+export interface UpdateAgentPayload {
+  first_name?: string;
+  last_name?: string;
+  email?: string;
+}
+
 /** `GET /users/{id}/activity/` (ADMIN) */
 export interface AgentActivity {
   user_id: UUID;
@@ -183,6 +190,36 @@ export interface OperationPayload {
   amount: DecimalString;
 }
 
+/** `POST /transactions/preview/`: figures of the recap, calculated by Django. Writes nothing. */
+export interface OperationPreview {
+  client: ClientSummary;
+  transaction_type: TransactionType;
+  amount: DecimalString;
+  balance_before: DecimalString;
+  balance_after: DecimalString;
+}
+
+/* ------------------------------------------------------------ documents */
+
+/** `GET /clients/{id}/statement/`: the complete period, never a page of it. */
+export interface Statement {
+  client: ClientSummary;
+  wallet: UUID;
+  date_from: ISODate;
+  date_to: ISODate;
+  opening_balance: DecimalString;
+  total_deposits: DecimalString;
+  total_withdrawals: DecimalString;
+  closing_balance: DecimalString;
+  deposits_count: number;
+  withdrawals_count: number;
+  count: number;
+  generated_at: ISODateTime;
+  generated_by: UserSummary;
+  /** Oldest first. */
+  transactions: Transaction[];
+}
+
 /* ------------------------------------------------------------ dashboard */
 
 export interface DailyActivity {
@@ -204,6 +241,8 @@ export interface DashboardData {
   total_transactions: number;
   total_deposits: DecimalString;
   total_withdrawals: DecimalString;
+  /** Wallets total at midnight: opening + deposits − withdrawals = total_balance. */
+  today_opening_balance: DecimalString;
   today_deposits: DecimalString;
   today_withdrawals: DecimalString;
   today_deposits_count: number;

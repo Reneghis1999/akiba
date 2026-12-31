@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { Client, CreateClientPayload, Paginated, UpdateClientPayload, Wallet } from "@/types/api";
+import type { Client, CreateClientPayload, Paginated, UpdateClientPayload } from "@/types/api";
 
 export const CLIENTS_PAGE_SIZE = 10;
 
@@ -31,9 +31,6 @@ export const listClients = (filters: ClientFilters = {}) =>
 
 /** `GET /api/v1/clients/{id}/` (embeds the wallet summary and the creating agent) */
 export const getClient = (id: string) => api<Client>(`clients/${id}`);
-
-/** `GET /api/v1/clients/{id}/wallet/` */
-export const getClientWallet = (id: string) => api<Wallet>(`clients/${id}/wallet`);
 
 /** `POST /api/v1/clients/` — Django opens the wallet (balance 0) in the same database transaction. */
 export const createClient = (payload: CreateClientPayload) =>

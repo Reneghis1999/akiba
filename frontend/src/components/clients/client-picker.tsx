@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { StatusBadge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
@@ -10,46 +9,122 @@ import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useClients } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
 import { cn } from "@/lib/cn";
-import { fullName, initials } from "@/lib/format";
+import { formatPhone } from "@/lib/format";
+import { formatAmount } from "@/lib/money";
+import { plural } from "@/lib/plural";
 import type { Client } from "@/types/api";
 
-/** Server-side client search (name, phone, email, ID number) with selectable results. */
-export function ClientPicker({ onSelect, autoFocus, className }: { onSelect: (c: Client) => void; autoFocus?: boolean; className?: string }) {
+/**
+ * Client search with keyboard selection (arrows, Enter). Shows the most recent
+ * clients before anything is typed, so the list is never empty for no reason.
+ */
+export function ClientPicker({
+  onSelect,
+  selectedId,
+  autoFocus,
+  inputRef,
+  suggested,
+  className,
+  listClassName,
+}: {
+  onSelect: (c: Client) => void;
+  selectedId?: string;
+  autoFocus?: boolean;
+  inputRef?: React.RefObject<HTMLInputElement | null>;
+  /** Clients shown first while the field is empty (recently served). */
+  suggested?: Client[];
+  className?: string;
+  listClassName?: string;
+}) {
+  const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
   const [search, setSearch] = useState("");
-  const debounced = useDebounced(search.trim(), 250);
-  const clients = useClients({ page: 1, search: debounced, page_size: 8 });
+  const [active, setActive] = useState(-1);
+  const text = search.trim();
+  const debounced = useDebounced(text, 200);
+  const clients = useClients({ page: 1, search: debounced, page_size: 12 });
+  const waiting = text !== debounced || clients.isPlaceholderData;
+
+  const first = text ? [] : (suggested ?? []);
+  const results = (clients.data?.results ?? []).filter((c) => !first.some((s) => s.id === c.id));
+  const rows = [...first, ...results];
+
+  useEffect(() => {
+    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   return (
     <div className={className}>
-      <SearchInput label="Rechercher le client" value={search} onChange={setSearch} placeholder="Nom, prénom ou téléphone" autoFocus={autoFocus} />
-      <div className="mt-3">
-        {clients.isPending ? (
-          <SkeletonRows rows={4} />
-        ) : clients.isError ? (
-          <ErrorState error={clients.error} onRetry={() => clients.refetch()} compact />
-        ) : clients.data.results.length === 0 ? (
-          <EmptyState title={debounced ? "Aucun client trouvé" : "Aucun client enregistré"} description={debounced ? `Rien ne correspond à « ${debounced} ».` : undefined} />
-        ) : (
-          <ul className={cn("divide-y divide-line border-y border-line", clients.isPlaceholderData && "opacity-60")}>
-            {clients.data.results.map((c) => (
-              <li key={c.id}>
-                <button onClick={() => onSelect(c)} className="flex w-full items-center gap-3 px-1 py-3 text-left hover:bg-paper focus-visible:bg-paper">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-mist font-display text-[12px] font-semibold text-night">{initials(c)}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-ink">{fullName(c)}</span>
-                    <span className="block truncate text-[12.5px] text-ink-muted tabular">{c.phone_number}</span>
-                  </span>
-                  {!c.is_active && <StatusBadge active={false} />}
-                  <ChevronRight className="size-4 text-ink-muted" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {clients.data && clients.data.count > clients.data.results.length && (
-          <p className="mt-2 text-[12px] text-ink-muted">{clients.data.count} résultats — affinez la recherche pour trouver le client.</p>
-        )}
-      </div>
+      <SearchInput
+        ref={inputRef}
+        label="Nom ou téléphone du client"
+        placeholder="Nom ou téléphone"
+        value={search}
+        busy={!!text && waiting}
+        autoFocus={autoFocus}
+        inputClassName="h-12 text-[16px]"
+        role="combobox"
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={active >= 0 && rows[active] ? `${listId}-${active}` : undefined}
+        onChange={(v) => {
+          setSearch(v);
+          setActive(v.trim() ? 0 : -1);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((a) => Math.min(rows.length - 1, a + 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => Math.max(0, a - 1));
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            const chosen = rows[active];
+            if (chosen && !waiting) onSelect(chosen);
+          }
+        }}
+      />
+      {clients.isPending ? (
+        <SkeletonRows rows={6} className="mt-2" />
+      ) : clients.isError ? (
+        <ErrorState className="mt-3" error={clients.error} onRetry={() => clients.refetch()} compact />
+      ) : rows.length === 0 ? (
+        <EmptyState
+          className="px-1"
+          title={text ? "Aucun client trouvé" : "Aucun client enregistré"}
+          description={text ? `Rien ne correspond à « ${debounced} ». Essayez le nom seul ou les derniers chiffres du téléphone.` : "Créez une première fiche pour commencer."}
+        />
+      ) : (
+        <div ref={listRef} id={listId} role="listbox" aria-label="Clients" className={cn("scroll-thin mt-2 overflow-y-auto", waiting && "opacity-60", listClassName)}>
+          {rows.map((c, i) => (
+            <div key={c.id}>
+              {!text && first.length > 0 && (i === 0 || i === first.length) && <p className="px-3 pt-2 pb-1 text-[13px] text-ink-soft">{i === 0 ? "Servis récemment" : "Derniers inscrits"}</p>}
+              <div
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={c.id === selectedId}
+                data-index={i}
+                onClick={() => onSelect(c)}
+                className={cn(
+                  "flex min-h-13 items-center gap-3 rounded-control px-3 py-1.5",
+                  c.id === selectedId ? "bg-royal text-paper" : i === active ? "bg-royal-wash" : "hover:bg-muted",
+                )}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{c.full_name}</span>
+                  <span className={cn("tabular block text-[13px]", c.id === selectedId ? "text-sky" : "text-ink-soft")}>{formatPhone(c.phone_number)}</span>
+                </span>
+                {c.is_active ? <span className="tabular text-[13px] font-medium">{formatAmount(c.wallet.balance)}</span> : <StatusBadge active={false} className={c.id === selectedId ? "text-sky" : ""} />}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {text && clients.data && clients.data.count > clients.data.results.length && (
+        <p className="mt-2 px-3 text-[13px] text-ink-soft">{plural(clients.data.count, "client")} correspondent. Précisez la recherche.</p>
+      )}
     </div>
   );
 }

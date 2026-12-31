@@ -1,93 +1,115 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 
-import { Amount, SignedAmount } from "@/components/ui/amount";
+import { SignedAmount } from "@/components/ui/amount";
+import { TypeMark } from "@/components/ui/badge";
+import { cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
-import { relativeDay } from "@/lib/format";
-import type { ClientSummary, Transaction } from "@/types/api";
+import { formatDate, formatTime, TYPE_LABEL } from "@/lib/format";
+import { formatAmount } from "@/lib/money";
+import type { Transaction } from "@/types/api";
 import { AgentLabel } from "./agent-label";
-import { TransactionTypeTag } from "./transaction-type";
 
-function ClientCell({ client }: { client: ClientSummary }) {
-  return (
-    <span className="block min-w-0">
-      <span className="block truncate font-medium text-ink">{client.full_name}</span>
-      <span className="block truncate text-[12px] text-ink-muted tabular">{client.phone_number}</span>
-    </span>
-  );
-}
-
-/** Ledger table: every row carries the client, the operator and the resulting balance. */
+/** Ledger of operations: a table from md up, a two-line list on phones. */
 export function TransactionTable({
-  transactions,
+  rows,
   showClient = true,
-  compact = false,
-  className,
+  showAgent = true,
+  showReference = true,
+  showBalance = true,
+  dimmed,
+  href = (t) => `/dashboard/transactions/${t.id}`,
 }: {
-  transactions: Transaction[];
+  rows: Transaction[];
   showClient?: boolean;
-  compact?: boolean;
-  className?: string;
+  showAgent?: boolean;
+  showReference?: boolean;
+  showBalance?: boolean;
+  /** The next page is loading: the current rows stay visible. */
+  dimmed?: boolean;
+  href?: (t: Transaction) => string;
 }) {
   return (
-    <div className={cn("w-full", className)}>
-      {/* Desktop / tablet */}
-      <table className="hidden w-full text-left text-sm md:table">
-        <thead>
-          <tr className="border-b border-night/80 text-[11px] uppercase tracking-[0.12em] text-ink-muted">
-            <th scope="col" className="py-2.5 pr-4 font-medium">Référence</th>
-            {showClient && <th scope="col" className="py-2.5 pr-4 font-medium">Client</th>}
-            <th scope="col" className="py-2.5 pr-4 font-medium">Type</th>
-            <th scope="col" className="py-2.5 pr-4 text-right font-medium">Montant</th>
-            {!compact && <th scope="col" className="py-2.5 pr-4 text-right font-medium">Solde après</th>}
-            {!compact && <th scope="col" className="py-2.5 pr-4 font-medium">Agent</th>}
-            <th scope="col" className="py-2.5 pr-2 font-medium">Date</th>
-            <th scope="col" className="w-6"><span className="sr-only">Ouvrir</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {transactions.map((t) => (
-            <tr key={t.id} className="group relative border-b border-line transition-colors hover:bg-paper">
-              <td className="py-3 pr-4">
-                <Link href={`/dashboard/transactions/${t.id}`} className="whitespace-nowrap font-mono text-[12.5px] text-graphite after:absolute after:inset-0 hover:underline">
-                  {t.reference}
-                </Link>
-              </td>
-              {showClient && (
-                <td className="max-w-[220px] py-3 pr-4">
-                  <ClientCell client={t.client} />
-                </td>
-              )}
-              <td className="py-3 pr-4"><TransactionTypeTag type={t.transaction_type} /></td>
-              <td className="py-3 pr-4 text-right"><SignedAmount value={t.amount} type={t.transaction_type} /></td>
-              {!compact && (
-                <td className="py-3 pr-4 text-right text-[13px] text-ink-muted">
-                  <Amount value={t.balance_after} currencyClassName="text-[9.5px]" />
-                </td>
-              )}
-              {!compact && <td className="py-3 pr-4 text-[13px]"><AgentLabel agent={t.performed_by} /></td>}
-              <td className="py-3 pr-2 whitespace-nowrap text-[13px] text-ink-muted">{relativeDay(t.created_at)}</td>
-              <td className="py-3 text-ink-muted"><ChevronRight className="size-4 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden /></td>
+    <div className={cn("transition-opacity", dimmed && "opacity-55")} aria-busy={dimmed || undefined}>
+      <div className="hidden md:block">
+        <Table label="Opérations">
+          <thead>
+            <tr>
+              <Th>Date</Th>
+              {showReference && <Th>Référence</Th>}
+              {showClient && <Th>Client</Th>}
+              <Th>Opération</Th>
+              <Th right>Montant</Th>
+              {showBalance && <Th right>Solde après</Th>}
+              {showAgent && <Th>Agent</Th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <LinkRow key={t.id} href={href(t)}>
+                <Td className="tabular whitespace-nowrap">
+                  {showReference ? (
+                    <>
+                      {formatDate(t.created_at)} <span className="text-ink-soft">{formatTime(t.created_at)}</span>
+                    </>
+                  ) : (
+                    <Link href={href(t)} className={cellLink}>
+                      {formatDate(t.created_at)} <span className="font-normal text-ink-soft">{formatTime(t.created_at)}</span>
+                    </Link>
+                  )}
+                </Td>
+                {showReference && (
+                  <Td>
+                    <Link href={href(t)} className="font-mono text-[13px] whitespace-nowrap underline-offset-4 hover:underline">
+                      {t.reference}
+                    </Link>
+                  </Td>
+                )}
+                {showClient && (
+                  <Td>
+                    <Link href={`/dashboard/clients/${t.client.id}`} className={cellLink}>
+                      {t.client.full_name}
+                    </Link>
+                  </Td>
+                )}
+                <Td>
+                  <TypeMark type={t.transaction_type} />
+                </Td>
+                <Td right>
+                  <SignedAmount value={t.amount} type={t.transaction_type} />
+                </Td>
+                {showBalance && (
+                  <Td right className="whitespace-nowrap">
+                    {formatAmount(t.balance_after)}
+                  </Td>
+                )}
+                {showAgent && (
+                  <Td className="whitespace-nowrap">
+                    <AgentLabel agent={t.performed_by} />
+                  </Td>
+                )}
+              </LinkRow>
+            ))}
+          </tbody>
+        </Table>
+      </div>
 
-      {/* Mobile: ledger lines */}
-      <ul className="divide-y divide-line border-y border-line md:hidden">
-        {transactions.map((t) => (
+      <ul className="divide-y divide-line md:hidden">
+        {rows.map((t) => (
           <li key={t.id}>
-            <Link href={`/dashboard/transactions/${t.id}`} className="flex items-center gap-3 py-3 active:bg-paper">
-              <div className="min-w-0 flex-1">
-                {showClient ? <ClientCell client={t.client} /> : <TransactionTypeTag type={t.transaction_type} />}
-                <p className="mt-0.5 text-[12px] text-ink-muted">
-                  {showClient && <>{t.transaction_type === "DEPOSIT" ? "Dépôt" : "Retrait"} · </>}
-                  {relativeDay(t.created_at)} · <span className="font-mono">{t.reference}</span>
-                </p>
-              </div>
-              <SignedAmount value={t.amount} type={t.transaction_type} className="text-[14px]" />
+            <Link href={href(t)} className="flex min-h-16 items-center gap-3 px-4 py-2.5 active:bg-canvas">
+              <TypeMark type={t.transaction_type} label={false} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{showClient ? t.client.full_name : TYPE_LABEL[t.transaction_type]}</span>
+                <span className="tabular block text-[13px] text-ink-soft">
+                  {formatDate(t.created_at)}, {formatTime(t.created_at)}
+                </span>
+              </span>
+              <span className="text-right">
+                <SignedAmount value={t.amount} type={t.transaction_type} className="block" />
+                <span className="tabular block text-[13px] text-ink-soft">{formatAmount(t.balance_after)}</span>
+              </span>
             </Link>
           </li>
         ))}

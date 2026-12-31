@@ -1,158 +1,163 @@
 "use client";
 
 import { use, useState } from "react";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { FileSpreadsheet, Pencil, Zap } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, FileText, Pencil } from "lucide-react";
 
 import { AgentLabel } from "@/components/transactions/agent-label";
 import { TransactionTable } from "@/components/transactions/transaction-table";
+import { InactiveClientNotice } from "@/components/transactions/operation-flow";
+import { Figure } from "@/components/ui/amount";
 import { StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { DataList } from "@/components/ui/data-list";
-import { PageHeader, SectionTitle } from "@/components/ui/page-header";
+import { PageHeader, Panel } from "@/components/ui/page-header";
 import { Pagination } from "@/components/ui/pagination";
 import { Segmented } from "@/components/ui/segmented";
-import { SkeletonRows } from "@/components/ui/skeleton";
-import { EmptyState, ErrorState, InlineNotice } from "@/components/ui/states";
-import { WalletPanel } from "@/components/wallets/wallet-panel";
+import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
+import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useClient, useTransactions } from "@/hooks/queries";
-import { DOCUMENT_LABEL, formatDateTime, formatPlainDate, fullName, GENDER_LABEL } from "@/lib/format";
+import { DOCUMENT_LABEL, formatDate, formatDateTime, formatPhone, formatPlainDate, GENDER_LABEL } from "@/lib/format";
 import type { TransactionType } from "@/types/api";
 
-export default function ClientDetailPage({ params }: { params: Promise<{ id: string }> }) {
-  const { id } = use(params);
-  const search = useSearchParams();
-  const client = useClient(id);
+const PAGE_SIZE = 10;
+
+function History({ clientId }: { clientId: string }) {
   const [page, setPage] = useState(1);
-  const [type, setType] = useState<TransactionType | "ALL">("ALL");
-  const history = useTransactions({ client: id, page, type: type === "ALL" ? undefined : type });
-
-  if (client.isPending) return <SkeletonRows rows={8} />;
-  if (client.isError) {
-    return (
-      <div>
-        <PageHeader title="Fiche client" crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: "Fiche" }]} />
-        <ErrorState error={client.error} onRetry={() => client.refetch()} />
-      </div>
-    );
-  }
-
-  const c = client.data;
+  const [type, setType] = useState<"ALL" | TransactionType>("ALL");
+  const history = useTransactions({ client: clientId, page, page_size: PAGE_SIZE, type: type === "ALL" ? undefined : type });
 
   return (
-    <div>
+    <Panel
+      title="Historique"
+      bodyClassName="p-0"
+      aside={
+        <Segmented
+          className="h-9"
+          label="Type d'opération"
+          value={type}
+          onChange={(v) => {
+            setType(v);
+            setPage(1);
+          }}
+          options={[
+            { value: "ALL", label: "Tout" },
+            { value: "DEPOSIT", label: "Dépôts" },
+            { value: "WITHDRAWAL", label: "Retraits" },
+          ]}
+        />
+      }
+    >
+      {history.isPending ? (
+        <SkeletonRows rows={6} />
+      ) : history.isError ? (
+        <ErrorState className="m-4" error={history.error} onRetry={() => history.refetch()} />
+      ) : history.data.results.length === 0 ? (
+        <EmptyState title={type === "ALL" ? "Aucune opération" : type === "DEPOSIT" ? "Aucun dépôt" : "Aucun retrait"} description="Les opérations de ce client s'afficheront ici." />
+      ) : (
+        <>
+          <TransactionTable rows={history.data.results} showClient={false} dimmed={history.isPlaceholderData} />
+          <Pagination page={page} pageSize={PAGE_SIZE} count={history.data.count} onPageChange={setPage} disabled={history.isPlaceholderData} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+export default function ClientPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const client = useClient(id);
+
+  if (client.isPending)
+    return (
+      <div role="status" aria-label="Chargement de la fiche">
+        <Skeleton className="h-9 w-72" />
+        <Skeleton className="mt-6 h-32 w-full" />
+        <Skeleton className="mt-6 h-80 w-full" />
+      </div>
+    );
+  if (client.isError)
+    return (
+      <>
+        <PageHeader title="Fiche client" crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: "Fiche" }]} />
+        <ErrorState error={client.error} onRetry={() => client.refetch()} />
+      </>
+    );
+
+  const c = client.data;
+  const operation = (type: TransactionType) => `/dashboard/transactions/new?type=${type}&client=${c.id}`;
+
+  return (
+    <>
       <PageHeader
-        index={`Client · ${c.id.slice(0, 8).toUpperCase()}`}
-        title={
-          <span className="flex flex-wrap items-center gap-3">
-            {fullName(c)} <StatusBadge active={c.is_active} />
+        crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: c.full_name }]}
+        title={c.full_name}
+        description={
+          <span className="tabular flex flex-wrap items-center gap-x-4 gap-y-1">
+            {formatPhone(c.phone_number)} <StatusBadge active={c.is_active} />
           </span>
         }
-        description={<span className="tabular">{c.phone_number}{c.email ? ` · ${c.email}` : ""}</span>}
-        crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: fullName(c) }]}
         actions={
           <>
-            <ButtonLink href={`/dashboard/express?client=${c.id}`} variant="outline"><Zap className="size-4 text-emerald" aria-hidden />Express</ButtonLink>
-            <ButtonLink href={`/dashboard/clients/${c.id}/statement`} variant="outline"><FileSpreadsheet className="size-4" aria-hidden />Relevé</ButtonLink>
-            <ButtonLink href={`/dashboard/clients/${c.id}/edit`} variant="ghost"><Pencil className="size-4" aria-hidden />Modifier</ButtonLink>
+            <ButtonLink href={`/dashboard/clients/${c.id}/edit`} variant="outline">
+              <Pencil className="size-4" aria-hidden /> Modifier
+            </ButtonLink>
+            <ButtonLink href={`/dashboard/clients/${c.id}/statement`} variant="outline">
+              <FileText className="size-4" aria-hidden /> Relevé
+            </ButtonLink>
           </>
         }
       />
 
-      {search.get("created") && (
-        <InlineNotice tone="success" title="Client enregistré" className="mb-6">
-          Le serveur a ouvert son portefeuille. Solde initial affiché ci-dessous, tel que renvoyé par l&apos;API.
-        </InlineNotice>
-      )}
-      {!c.is_active && (
-        <InlineNotice tone="warning" className="mb-6">Ce client est inactif. Vérifiez sa situation avant toute opération.</InlineNotice>
-      )}
-
-      <div className="grid gap-10 lg:grid-cols-12">
-        <div className="space-y-8 lg:col-span-5">
-          <WalletPanel clientId={c.id} />
-
-          <section aria-labelledby="identity">
-            <SectionTitle><span id="identity">Identité</span></SectionTitle>
-            <DataList
-              items={[
-                { label: "Prénom", value: c.first_name },
-                { label: "Nom", value: c.last_name },
-                { label: "Sexe", value: GENDER_LABEL[c.gender] },
-                { label: "Date de naissance", value: formatPlainDate(c.birth_date) },
-              ]}
-            />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <section aria-label="Wallet" className="flex flex-wrap items-end justify-between gap-5 rounded-panel border border-line-strong bg-paper px-4 py-4 md:px-6 md:py-5">
+            <div>
+              <h2 className="text-[13px] text-ink-soft">Solde du wallet</h2>
+              <Figure value={c.wallet.balance} className="text-[36px] leading-tight md:text-[44px]" />
+              <p className="text-[13px] text-ink-soft">Mis à jour le {formatDateTime(c.wallet.updated_at)}</p>
+            </div>
+            {c.is_active ? (
+              <div className="flex gap-2 max-sm:w-full">
+                <ButtonLink href={operation("WITHDRAWAL")} variant="withdrawal" size="lg" className="max-sm:flex-1">
+                  <ArrowUpRight className="size-5" aria-hidden /> Retrait
+                </ButtonLink>
+                <ButtonLink href={operation("DEPOSIT")} size="lg" className="max-sm:flex-1">
+                  <ArrowDownLeft className="size-5" aria-hidden /> Dépôt
+                </ButtonLink>
+              </div>
+            ) : (
+              <div className="max-w-md">
+                <InactiveClientNotice />
+              </div>
+            )}
           </section>
-
-          <section aria-labelledby="contact">
-            <SectionTitle><span id="contact">Coordonnées</span></SectionTitle>
-            <DataList
-              items={[
-                { label: "Téléphone", value: <span className="tabular">{c.phone_number}</span> },
-                { label: "Email", value: c.email ?? "—" },
-                { label: "Adresse", value: <span className="whitespace-pre-line">{c.address}</span> },
-              ]}
-            />
-          </section>
-
-          <section aria-labelledby="iddoc">
-            <SectionTitle><span id="iddoc">Pièce d&apos;identité</span></SectionTitle>
-            <DataList
-              items={[
-                { label: "Type", value: DOCUMENT_LABEL[c.identity_document_type] },
-                { label: "Numéro", value: c.identity_document_number, mono: true },
-              ]}
-            />
-          </section>
-
-          <section aria-labelledby="meta">
-            <SectionTitle><span id="meta">Dossier</span></SectionTitle>
-            <DataList
-              items={[
-                { label: "Identifiant client", value: c.id, mono: true },
-                { label: "Agent créateur", value: <AgentLabel agent={c.created_by} /> },
-                { label: "Créé le", value: formatDateTime(c.created_at) },
-                { label: "Mis à jour le", value: formatDateTime(c.updated_at) },
-              ]}
-            />
-          </section>
+          <History clientId={c.id} />
         </div>
 
-        <section className="lg:col-span-7" aria-labelledby="history">
-          <SectionTitle aside={<Link href={`/dashboard/clients/${c.id}/statement`} className="font-medium text-graphite hover:underline">Relevé par période</Link>}>
-            <span id="history">Historique des mouvements</span>
-          </SectionTitle>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <Segmented
-              label="Filtrer par type"
-              value={type}
-              onChange={(v) => {
-                setType(v);
-                setPage(1);
-              }}
-              options={[
-                { value: "ALL", label: "Tout" },
-                { value: "DEPOSIT", label: "Dépôts" },
-                { value: "WITHDRAWAL", label: "Retraits" },
+        <div className="grid content-start gap-6 md:max-xl:grid-cols-2">
+          <Panel title="Identité" bodyClassName="px-4 py-1">
+            <DataList
+              items={[
+                { label: "Genre", value: GENDER_LABEL[c.gender] },
+                { label: "Né(e) le", value: formatPlainDate(c.birth_date) },
+                { label: "Pièce", value: DOCUMENT_LABEL[c.identity_document_type] },
+                { label: "Numéro", value: c.identity_document_number, mono: true },
+                { label: "Email", value: c.email ?? "Non renseigné" },
+                { label: "Adresse", value: c.address },
               ]}
             />
-            {history.data && <span className="text-[13px] text-ink-muted tabular">{history.data.count} opération{history.data.count > 1 ? "s" : ""}</span>}
-          </div>
-          {history.isPending ? (
-            <SkeletonRows rows={6} />
-          ) : history.isError ? (
-            <ErrorState error={history.error} onRetry={() => history.refetch()} />
-          ) : history.data.results.length === 0 ? (
-            <EmptyState title="Aucun mouvement" description="Ce portefeuille n'a encore enregistré aucune opération." />
-          ) : (
-            <>
-              <TransactionTable transactions={history.data.results} showClient={false} />
-              <Pagination className="mt-4" page={page} pageSize={10} count={history.data.count} onPageChange={setPage} disabled={history.isFetching} />
-            </>
-          )}
-        </section>
+          </Panel>
+          <Panel title="Dossier" bodyClassName="px-4 py-1">
+            <DataList
+              items={[
+                { label: "Inscription", value: formatDate(c.created_at) },
+                { label: "Enregistré par", value: <AgentLabel agent={c.created_by} /> },
+                { label: "Wallet", value: c.wallet.id, mono: true },
+              ]}
+            />
+          </Panel>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

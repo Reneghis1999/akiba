@@ -1,360 +1,314 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, CheckCircle2, FileText, Lock, RotateCcw, UserRound } from "lucide-react";
+import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, FileDown } from "lucide-react";
 
-import { Amount } from "@/components/ui/amount";
-import { StatusBadge } from "@/components/ui/badge";
-import { Button, buttonClass } from "@/components/ui/button";
+import { Figure } from "@/components/ui/amount";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { DataList } from "@/components/ui/data-list";
+import { Equation, operationTerms } from "@/components/ui/equation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState, InlineNotice } from "@/components/ui/states";
-import { usePerformOperation, useWallet } from "@/hooks/queries";
+import { useToast } from "@/components/ui/toast";
+import { useDownloadReceipt, usePerformOperation, usePreviewOperation, useWallet } from "@/hooks/queries";
 import { isApiError } from "@/lib/api-error";
 import { cn } from "@/lib/cn";
-import { formatDateTime, fullName, initials, TYPE_LABEL } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { uuid4 } from "@/lib/id";
-import { formatAmount, MAX_AMOUNT_CENTS, parseAmountInput, toCents } from "@/lib/money";
-import type { Client, Transaction, TransactionType } from "@/types/api";
+import { formatAmount, parseAmountInput } from "@/lib/money";
+import type { Client, OperationPreview, Transaction, TransactionType } from "@/types/api";
+import { AmountInput } from "./amount-input";
 
-type Step = "details" | "review" | "result";
+const PRESETS = ["5 000", "10 000", "25 000", "50 000", "100 000"];
 
-const PRESETS = ["1000", "5000", "10000", "25000", "50000"];
+/** A second Enter pressed by reflex must not confirm a recap nobody has read. */
+const CONFIRM_DELAY_MS = 500;
 
-export function StepRail({ steps, current }: { steps: string[]; current: number }) {
-  return (
-    <ol className="flex items-center gap-2 text-[12px]" aria-label="Étapes">
-      {steps.map((s, i) => (
-        <li key={s} className="flex items-center gap-2" aria-current={i === current ? "step" : undefined}>
-          <span
-            className={cn(
-              "grid size-5 place-items-center rounded-full font-mono text-[10px] font-semibold",
-              i < current ? "bg-graphite text-paper" : i === current ? "bg-emerald text-paper" : "bg-mist text-graphite/60",
-            )}
-          >
-            {i < current ? <Check className="size-3" aria-hidden /> : i + 1}
-          </span>
-          <span className={cn("hidden sm:inline", i === current ? "font-medium text-ink" : "text-ink-muted")}>{s}</span>
-          {i < steps.length - 1 && <span className="h-px w-5 bg-line sm:w-8" aria-hidden />}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function ClientStrip({ client, onChange }: { client: Client; onChange?: () => void }) {
-  return (
-    <div className="flex items-center gap-3 border-b border-line pb-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-graphite font-display text-[14px] font-semibold text-paper">{initials(client)}</span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-center gap-2 truncate font-display text-[18px] font-semibold text-ink">
-          {fullName(client)} {!client.is_active && <StatusBadge active={false} />}
-        </p>
-        <p className="truncate text-[13px] text-ink-muted tabular">{client.phone_number} · <span className="font-mono text-[12px]">{client.id.slice(0, 8).toUpperCase()}</span></p>
-      </div>
-      {onChange && (
-        <button onClick={onChange} className="shrink-0 text-[13px] font-medium text-graphite hover:underline">
-          Changer
-        </button>
-      )}
-    </div>
-  );
-}
+const TYPES: { value: TransactionType; label: string; icon: typeof ArrowUpRight; on: string }[] = [
+  { value: "DEPOSIT", label: "Dépôt", icon: ArrowDownLeft, on: "border-royal bg-royal text-paper" },
+  { value: "WITHDRAWAL", label: "Retrait", icon: ArrowUpRight, on: "border-brass bg-brass text-paper" },
+];
 
 /**
- * Deposit / withdrawal flow: amount → review → explicit confirmation → result.
- * The server is the only authority on balances and validity; this component
- * warns early and prevents double submission twice over: a local lock against
- * double clicks, and an Idempotency-Key generated when the operation is
- * reviewed, so that a retried request can never be applied twice.
+ * Amount, recap, confirmation, result.
+ *
+ * Every figure comes from Django: the recap is the answer of `transactions/preview`,
+ * the result is the recorded transaction. One Idempotency-Key is created per recap,
+ * so confirming again after a network cut can never move the money twice.
  */
 export function OperationFlow({
   client,
   initialType = "DEPOSIT",
-  onChangeClient,
-  onFinished,
-  compact,
+  onDone,
+  onCancel,
+  onNext,
 }: {
   client: Client;
   initialType?: TransactionType;
-  onChangeClient?: () => void;
-  onFinished?: (tx: Transaction) => void;
-  compact?: boolean;
+  onDone?: (tx: Transaction) => void;
+  onCancel?: () => void;
+  /** Label and action of the button offered after the result, next to "same client". */
+  onNext?: { label: string; run: () => void };
 }) {
   const wallet = useWallet(client.id);
-  const create = usePerformOperation();
-  const lock = useRef(false);
-  const operationKey = useRef<string | null>(null);
-  const amountId = useId();
-  const confirmId = useId();
-  const amountRef = useRef<HTMLInputElement>(null);
+  const preview = usePreviewOperation();
+  const perform = usePerformOperation();
+  const receipt = useDownloadReceipt();
+  const { notify } = useToast();
 
-  const [step, setStep] = useState<Step>("details");
+  const amountId = useId();
+  const amountRef = useRef<HTMLInputElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  const resultRef = useRef<HTMLHeadingElement>(null);
+  const key = useRef<string | null>(null);
+  const busy = useRef(false);
+  const recapShownAt = useRef(0);
+
   const [type, setType] = useState<TransactionType>(initialType);
   const [raw, setRaw] = useState("");
-  const [touched, setTouched] = useState(false);
-  const [confirmed, setConfirmed] = useState(false);
-  const [serverError, setServerError] = useState<unknown>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+  const [recap, setRecap] = useState<OperationPreview | null>(null);
   const [result, setResult] = useState<Transaction | null>(null);
 
-  useEffect(() => {
-    if (step === "details") amountRef.current?.focus();
-    if (step === "review") document.getElementById(confirmId)?.focus();
-  }, [step, confirmId]);
-
-  const amount = parseAmountInput(raw);
-  const cents = amount ? toCents(amount) : null;
-  const balanceCents = wallet.data ? toCents(wallet.data.balance) : null;
-
-  let amountError: string | null = null;
-  if (raw.trim() && !amount) amountError = "Montant invalide. Utilisez des chiffres, 2 décimales maximum.";
-  else if (cents !== null && cents <= 0n) amountError = "Le montant doit être supérieur à zéro.";
-  else if (cents !== null && cents > MAX_AMOUNT_CENTS) amountError = `Plafond : ${formatAmount(MAX_AMOUNT_CENTS)} par opération.`;
-  else if (type === "WITHDRAWAL" && cents !== null && balanceCents !== null && cents > balanceCents)
-    amountError = `Montant supérieur au solde disponible (${formatAmount(balanceCents)}).`;
-
-  const canReview = !!amount && !amountError && !!wallet.data && !wallet.isFetching && client.is_active;
+  const step = result ? "result" : recap ? "recap" : "amount";
   const deposit = type === "DEPOSIT";
+  const noun = deposit ? "dépôt" : "retrait";
 
-  const goReview = () => {
-    if (!canReview) return;
-    operationKey.current = uuid4(); // one key per reviewed operation
-    setStep("review");
+  useEffect(() => {
+    if (step === "amount") amountRef.current?.focus();
+    if (step === "recap") confirmRef.current?.focus();
+    if (step === "result") resultRef.current?.focus();
+  }, [step]);
+
+  const refuse = (error: unknown) => {
+    if (isApiError(error) && (error.code === "validation" || error.code === "conflict" || error.code === "not_found")) setRefusal(error.message);
+    else setFailure(error);
   };
 
-  const submit = async () => {
-    if (lock.current || !amount || !operationKey.current) return; // double-click guard
-    lock.current = true;
-    setServerError(null);
+  const review = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (preview.isPending) return;
+    setFailure(null);
+    if (!raw.trim()) return setRefusal(`Saisissez le montant du ${noun}.`);
+    const amount = parseAmountInput(raw);
+    if (!amount) return setRefusal("Montant illisible : des chiffres, avec deux décimales au plus.");
+    setRefusal(null);
     try {
-      const tx = await create.mutateAsync({
-        type,
-        payload: { client_id: client.id, amount },
-        idempotencyKey: operationKey.current,
-      });
-      operationKey.current = null;
-      setResult(tx);
-      setStep("result");
-      onFinished?.(tx);
+      const figures = await preview.mutateAsync({ type, payload: { client_id: client.id, amount } });
+      key.current = uuid4();
+      recapShownAt.current = performance.now();
+      setRecap(figures);
     } catch (error) {
-      setServerError(error);
-      // Refused by the business rules: nothing was written, the key can be dropped.
-      // Network failures keep the key, so "Confirmer" again replays safely.
-      if (isApiError(error) && (error.code === "validation" || error.code === "conflict")) {
-        operationKey.current = null;
-        setStep("details");
-        setConfirmed(false);
-        void wallet.refetch();
-      }
-    } finally {
-      lock.current = false;
+      refuse(error);
+      amountRef.current?.focus();
     }
   };
 
-  const reset = () => {
-    setRaw("");
-    setTouched(false);
-    setConfirmed(false);
-    setServerError(null);
-    setResult(null);
-    operationKey.current = null;
-    create.reset();
-    setStep("details");
+  const confirm = async () => {
+    if (busy.current || !recap || !key.current || performance.now() - recapShownAt.current < CONFIRM_DELAY_MS) return;
+    busy.current = true;
+    setFailure(null);
+    try {
+      const tx = await perform.mutateAsync({ type, payload: { client_id: client.id, amount: recap.amount }, idempotencyKey: key.current });
+      key.current = null;
+      setResult(tx);
+      onDone?.(tx);
+    } catch (error) {
+      if (isApiError(error) && ["validation", "conflict", "not_found", "forbidden"].includes(error.code)) {
+        // Refused by a rule: nothing was written, go back to the amount.
+        key.current = null;
+        setRecap(null);
+        void wallet.refetch();
+        refuse(error);
+      } else {
+        // Unknown outcome: the recap and its key stay, confirming again is safe.
+        setFailure(error);
+      }
+    } finally {
+      busy.current = false;
+    }
   };
 
-  const stepIndex = step === "details" ? 0 : step === "review" ? 1 : 2;
+  const edit = () => {
+    key.current = null;
+    setFailure(null);
+    setRecap(null);
+  };
+
+  const restart = () => {
+    edit();
+    setRaw("");
+    setRefusal(null);
+    setResult(null);
+  };
+
+  if (result) {
+    return (
+      <div>
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-control bg-success text-paper">
+            <Check className="size-6" aria-hidden />
+          </span>
+          <div>
+            <h2 ref={resultRef} tabIndex={-1} className="text-[20px] leading-tight font-semibold outline-none">
+              {result.transaction_type === "DEPOSIT" ? "Dépôt enregistré" : "Retrait enregistré"}
+            </h2>
+            <p className="text-ink-soft">
+              {result.client.full_name}, le {formatDateTime(result.created_at)}
+            </p>
+          </div>
+        </div>
+        <Equation terms={operationTerms(result)} className="mt-6 border-y border-line-strong py-5" />
+        <DataList className="mt-1" items={[{ label: "Référence", value: result.reference, mono: true }]} />
+        <div className="mt-5 flex flex-wrap gap-2">
+          {onNext && (
+            <Button size="lg" onClick={onNext.run} className="max-sm:w-full">
+              {onNext.label}
+            </Button>
+          )}
+          <Button size="lg" variant={onNext ? "outline" : "primary"} onClick={restart} className="max-sm:w-full">
+            Autre opération pour ce client
+          </Button>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button
+            variant="ghost"
+            loading={receipt.isPending}
+            onClick={() => receipt.mutate(result.id, { onError: (e) => notify({ tone: "error", title: "Reçu non téléchargé", description: e.message }) })}
+          >
+            {!receipt.isPending && <FileDown className="size-4" aria-hidden />} Télécharger le reçu
+          </Button>
+          <ButtonLink href={`/dashboard/documents/receipts/${result.id}`} variant="ghost">
+            Voir et imprimer le reçu
+          </ButtonLink>
+        </div>
+      </div>
+    );
+  }
+
+  if (recap) {
+    return (
+      <div data-operation-locked={perform.isPending || failure !== null || undefined}>
+        <h2 className="text-[20px] leading-tight font-semibold">
+          {deposit ? "Dépôt" : "Retrait"} pour {recap.client.full_name}
+        </h2>
+        <p className="mt-1 text-ink-soft">{deposit ? "Recomptez les espèces reçues avant de confirmer." : "Vérifiez la pièce d'identité avant de remettre les espèces."}</p>
+        <Equation terms={operationTerms(recap)} className="mt-5 border-y border-line-strong py-5" />
+        <p className="mt-4 text-[13px] text-ink-soft">Une opération confirmée est définitive : elle ne peut être ni modifiée ni supprimée.</p>
+        {failure !== null && (
+          <div className="mt-4 flex flex-col gap-2">
+            <ErrorState error={failure} compact />
+            <InlineNotice tone="warning">Vous pouvez confirmer de nouveau : si le {noun} a déjà été enregistré, il ne sera pas compté deux fois.</InlineNotice>
+          </div>
+        )}
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row">
+          <Button variant="outline" size="lg" onClick={edit} disabled={perform.isPending}>
+            <ArrowLeft className="size-4" aria-hidden /> Corriger
+          </Button>
+          <Button
+            ref={confirmRef}
+            size="lg"
+            variant={deposit ? "primary" : "withdrawal"}
+            className="sm:flex-1"
+            onClick={confirm}
+            onKeyDown={(e) => e.repeat && e.preventDefault()}
+            loading={perform.isPending}
+          >
+            {perform.isPending ? "Enregistrement en cours" : `Confirmer le ${noun} de ${formatAmount(recap.amount)}`}
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={cn("rounded-[10px] border border-line bg-paper", compact ? "p-5" : "p-5 md:p-7")}>
-      <div className="mb-5 flex items-center justify-between gap-4">
-        <StepRail steps={["Montant", "Vérification", "Résultat"]} current={stepIndex} />
-        {step !== "result" && <Lock className="size-4 text-ink-muted" aria-label="Validation finale par le serveur" />}
+    <form onSubmit={review} noValidate>
+      <div role="radiogroup" aria-label="Opération" className="grid grid-cols-2 gap-2">
+        {TYPES.map((t) => {
+          const Icon = t.icon;
+          const on = type === t.value;
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => {
+                setType(t.value);
+                setRefusal(null);
+                amountRef.current?.focus();
+              }}
+              className={cn("flex h-12 items-center justify-center gap-2 rounded-control border text-[16px] font-medium transition-colors", on ? t.on : "border-control bg-paper hover:bg-muted")}
+            >
+              <Icon className="size-5" aria-hidden /> {t.label}
+            </button>
+          );
+        })}
       </div>
 
-      <ClientStrip client={client} onChange={step === "details" ? onChangeClient : undefined} />
+      <div className="mt-5 flex items-baseline justify-between gap-4">
+        <label htmlFor={amountId} className="font-medium">
+          Montant du {noun}
+        </label>
+        <span className="flex items-baseline gap-1.5 text-[13px] text-ink-soft">
+          Solde
+          {wallet.data ? <Figure value={wallet.data.balance} className="text-[16px] text-ink" /> : wallet.isError ? " indisponible" : <Skeleton className="inline-block h-4 w-20" />}
+        </span>
+      </div>
+      <AmountInput
+        ref={amountRef}
+        id={amountId}
+        value={raw}
+        onChange={(v) => {
+          setRaw(v);
+          setRefusal(null);
+        }}
+        invalid={!!refusal}
+        aria-describedby={`${amountId}-message`}
+        className="mt-1.5"
+      />
+      <div id={`${amountId}-message`} role={refusal ? "alert" : undefined} className="mt-1.5 min-h-5 text-danger">
+        {refusal}
+      </div>
+      <div className="mt-1 flex flex-wrap gap-1.5" aria-label="Montants fréquents" role="group">
+        {PRESETS.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => {
+              setRaw(p.replace(" ", "\u00a0"));
+              setRefusal(null);
+              amountRef.current?.focus();
+            }}
+            className="tabular h-8 rounded-control border border-line-strong bg-paper px-2.5 text-[13px] hover:bg-muted max-md:h-10"
+          >
+            {p}
+          </button>
+        ))}
+      </div>
 
-      <AnimatePresence mode="wait" initial={false}>
-        {step === "details" && (
-          <motion.div key="details" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.15 }}>
-            <div className="mt-5 flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[12px] font-medium text-ink-muted">Solde disponible</p>
-                {wallet.isError ? null : wallet.data ? (
-                  <Amount value={wallet.data.balance} className="text-[26px] leading-tight font-semibold text-night" />
-                ) : (
-                  <Skeleton className="mt-1 h-8 w-44" />
-                )}
-              </div>
-              {wallet.isFetching && wallet.data && <span className="text-[12px] text-ink-muted">Actualisation…</span>}
-            </div>
-            {wallet.isError && <ErrorState className="mt-3" compact error={wallet.error} onRetry={() => wallet.refetch()} />}
+      {failure !== null && <ErrorState className="mt-4" compact error={failure} />}
 
-            <div role="radiogroup" aria-label="Type d'opération" className="mt-6 grid grid-cols-2 gap-2">
-              {(["DEPOSIT", "WITHDRAWAL"] as const).map((t) => {
-                const Icon = t === "DEPOSIT" ? ArrowDownLeft : ArrowUpRight;
-                const selected = type === t;
-                return (
-                  <button
-                    key={t}
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => setType(t)}
-                    className={cn(
-                      "flex items-center gap-3 rounded-[8px] border px-4 py-3.5 text-left transition-colors",
-                      selected ? "border-graphite bg-graphite text-paper" : "border-line bg-paper text-ink hover:border-graphite/40",
-                    )}
-                  >
-                    <Icon className={cn("size-5", selected ? "text-mist" : t === "DEPOSIT" ? "text-success" : "text-graphite")} aria-hidden />
-                    <span>
-                      <span className="block font-semibold">{TYPE_LABEL[t]}</span>
-                      <span className={cn("block text-[12px]", selected ? "text-mist/70" : "text-ink-muted")}>
-                        {t === "DEPOSIT" ? "Le client remet des espèces" : "Le client reçoit des espèces"}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-6">
-              <label htmlFor={amountId} className="text-[13px] font-medium text-ink">Montant</label>
-              <div className="relative mt-1.5">
-                <input
-                  ref={amountRef}
-                  id={amountId}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={raw}
-                  onChange={(e) => {
-                    setRaw(e.target.value);
-                    setServerError(null);
-                  }}
-                  onBlur={() => setTouched(true)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") goReview();
-                  }}
-                  placeholder="0"
-                  aria-invalid={!!amountError && touched}
-                  aria-describedby={`${amountId}-msg`}
-                  className={cn(
-                    "h-16 w-full rounded-[8px] border bg-paper pr-20 pl-4 text-[28px] font-semibold text-ink tabular outline-none placeholder:text-ink-muted/40 focus:ring-2",
-                    amountError && (touched || type === "WITHDRAWAL") ? "border-danger/70 focus:ring-danger/15" : "border-line focus:border-graphite focus:ring-graphite/15",
-                  )}
-                />
-                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[13px] font-semibold tracking-[0.12em] text-ink-muted">FCFA</span>
-              </div>
-              <p id={`${amountId}-msg`} className={cn("mt-1.5 min-h-5 text-[13px]", amountError && (touched || type === "WITHDRAWAL") ? "text-danger" : "text-ink-muted")} role={amountError ? "alert" : undefined}>
-                {amountError && (touched || type === "WITHDRAWAL") ? amountError : amount ? formatAmount(amount) : "Saisissez le montant de l'opération."}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {PRESETS.map((p) => (
-                  <button key={p} onClick={() => setRaw(p)} className="rounded-[4px] border border-line px-2.5 py-1 text-[12.5px] text-ink tabular hover:border-graphite/40 hover:bg-canvas">
-                    {formatAmount(`${p}.00`, { currency: false })}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {serverError !== null && (
-              <ErrorState className="mt-5" compact error={serverError} />
-            )}
-
-            {!client.is_active && (
-              <InlineNotice tone="warning" className="mt-5">
-                Ce client est désactivé : le serveur refuse toute opération. Réactivez-le depuis sa fiche.
-              </InlineNotice>
-            )}
-
-            <Button size="lg" className="mt-6 w-full" disabled={!canReview} onClick={goReview}>
-              Vérifier l&apos;opération
-            </Button>
-          </motion.div>
+      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+        {onCancel && (
+          <Button variant="outline" size="lg" onClick={onCancel}>
+            Annuler
+          </Button>
         )}
+        <Button type="submit" size="lg" className="sm:flex-1" loading={preview.isPending}>
+          Vérifier avant de confirmer
+        </Button>
+      </div>
+    </form>
+  );
+}
 
-        {step === "review" && amount && (
-          <motion.div key="review" initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -8 }} transition={{ duration: 0.15 }}>
-            <div className="mt-5 rounded-[8px] bg-canvas p-5">
-              <p className="text-[12px] font-medium text-ink-muted">Récapitulatif</p>
-              <p className="mt-3 text-[15px] text-ink">{deposit ? "Dépôt sur le portefeuille de" : "Retrait du portefeuille de"}</p>
-              <p className="font-display text-[20px] font-semibold text-night">{fullName(client)}</p>
-              <div className="mt-4 border-t border-dashed border-line pt-4">
-                <Amount value={amount} className={cn("text-[32px] leading-none font-semibold", deposit ? "text-success" : "text-night")} />
-              </div>
-              <dl className="mt-4 space-y-1.5 text-[13px]">
-                <div className="flex justify-between"><dt className="text-ink-muted">Type</dt><dd className="font-medium">{TYPE_LABEL[type]}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-muted">Solde disponible (serveur)</dt><dd className="tabular">{wallet.data ? formatAmount(wallet.data.balance) : "—"}</dd></div>
-                <div className="flex justify-between"><dt className="text-ink-muted">Téléphone</dt><dd className="tabular">{client.phone_number}</dd></div>
-              </dl>
-            </div>
-
-            <label htmlFor={confirmId} className="mt-5 flex cursor-pointer items-start gap-3 rounded-[8px] border border-line p-4">
-              <input id={confirmId} type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} className="mt-0.5 size-4 accent-[var(--emerald)]" />
-              <span className="text-[14px] leading-snug text-ink">
-                {deposit ? (
-                  <>Je confirme avoir <strong>reçu {formatAmount(amount)}</strong> en espèces de {client.first_name}.</>
-                ) : (
-                  <>Je confirme <strong>remettre {formatAmount(amount)}</strong> en espèces à {client.first_name}, après vérification de son identité.</>
-                )}
-              </span>
-            </label>
-
-            {serverError !== null && <ErrorState className="mt-4" compact error={serverError} />}
-
-            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  operationKey.current = null;
-                  setStep("details");
-                }}
-                disabled={create.isPending}
-              >
-                <ArrowLeft className="size-4" aria-hidden /> Modifier
-              </Button>
-              <Button size="lg" className="flex-1" onClick={submit} disabled={!confirmed} loading={create.isPending}>
-                {create.isPending ? "Validation par le serveur…" : `Confirmer le ${deposit ? "dépôt" : "retrait"}`}
-              </Button>
-            </div>
-            <p className="mt-3 text-center text-[12px] text-ink-muted">L&apos;opération est définitive une fois validée. Elle ne pourra être ni modifiée ni supprimée.</p>
-          </motion.div>
-        )}
-
-        {step === "result" && result && (
-          <motion.div key="result" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-            <div className="mt-6 flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 size-6 shrink-0 text-success" aria-hidden />
-              <div role="status">
-                <p className="font-display text-[20px] font-semibold text-ink">{TYPE_LABEL[result.transaction_type]} enregistré</p>
-                <p className="text-[13.5px] text-ink-muted">Validé par le serveur le {formatDateTime(result.created_at)}.</p>
-              </div>
-            </div>
-
-            <dl className="mt-5 divide-y divide-dashed divide-line rounded-[8px] border border-line px-4 text-[13.5px]">
-              <div className="flex justify-between gap-4 py-3"><dt className="text-ink-muted">Montant</dt><dd className="font-semibold tabular">{formatAmount(result.amount)}</dd></div>
-              <div className="flex justify-between gap-4 py-3"><dt className="text-ink-muted">Référence</dt><dd className="font-mono text-[13px] font-medium text-night">{result.reference}</dd></div>
-              <div className="flex justify-between gap-4 py-3"><dt className="text-ink-muted">Solde avant</dt><dd className="tabular text-ink-muted">{formatAmount(result.balance_before)}</dd></div>
-              <div className="flex justify-between gap-4 py-3">
-                <dt className="text-ink-muted">Nouveau solde</dt>
-                <dd className="font-semibold tabular text-night">{formatAmount(result.balance_after)}</dd>
-              </div>
-            </dl>
-
-            <div className="mt-6 grid gap-2 sm:grid-cols-2">
-              <Link href={`/dashboard/receipts/${result.id}`} className={buttonClass("graphite", "lg", "w-full")}>
-                <FileText className="size-4" aria-hidden /> Ouvrir le reçu
-              </Link>
-              <Button variant="outline" size="lg" onClick={reset}>
-                <RotateCcw className="size-4" aria-hidden /> Nouvelle opération
-              </Button>
-            </div>
-            <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1 text-[13px]">
-              <Link href={`/dashboard/transactions/${result.id}`} className="font-medium text-graphite hover:underline">Détail de la transaction</Link>
-              <Link href={`/dashboard/clients/${client.id}`} className="inline-flex items-center gap-1 font-medium text-graphite hover:underline"><UserRound className="size-3.5" aria-hidden />Fiche client</Link>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </div>
+/** Shown instead of the form when the client cannot operate. */
+export function InactiveClientNotice() {
+  return (
+    <InlineNotice tone="warning" title="Client désactivé">
+      Aucun dépôt ni retrait n&apos;est possible. Réactivez le client depuis sa fiche pour reprendre les opérations.
+    </InlineNotice>
   );
 }

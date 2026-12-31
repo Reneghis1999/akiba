@@ -1,34 +1,24 @@
 import { cn } from "@/lib/cn";
 
 /**
- * AKIBA mark — an "A" drawn as a vault roof, its crossbar an emerald deposit slot.
- * ("Akiba" — Swahili: savings, store of value.)
- * tone "graphite": black mark for light surfaces · tone "mist": white mark for night surfaces.
+ * AKIBA mark: an "A" whose crossbar is a coin slot.
+ * "Akiba" is Swahili for savings, reserve.
  */
-export function LogoMark({ className, tone = "graphite" }: { className?: string; tone?: "graphite" | "mist" }) {
-  const bg = tone === "graphite" ? "#0A0A0A" : "#FFFFFF";
-  const fg = tone === "graphite" ? "#FFFFFF" : "#0A0A0A";
+export function LogoMark({ className, inverse }: { className?: string; inverse?: boolean }) {
   return (
-    <svg viewBox="0 0 32 32" className={cn("size-8", className)} aria-hidden focusable="false">
-      <rect width="32" height="32" rx="7" fill={bg} />
-      <path d="M8.5 24 16 7.5 23.5 24" fill="none" stroke={fg} strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="10.6" y="17" width="10.8" height="3.2" rx="1.6" fill="#059669" />
+    <svg viewBox="0 0 32 32" className={cn("size-8 shrink-0", className)} aria-hidden focusable="false">
+      <rect width="32" height="32" rx="6" fill={inverse ? "#FFFFFF" : "#1E3A8A"} />
+      <path d="M8 24.5 16 7l8 17.5" fill="none" stroke={inverse ? "#1E3A8A" : "#FFFFFF"} strokeWidth="3.4" strokeLinecap="square" />
+      <rect x="10" y="17.2" width="12" height="3.2" fill={inverse ? "#A16207" : "#F2BE4B"} />
     </svg>
   );
 }
 
-export function Logo({ className, tone = "graphite", withMark = true }: { className?: string; tone?: "graphite" | "mist"; withMark?: boolean }) {
+export function Logo({ className, inverse }: { className?: string; inverse?: boolean }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      {withMark && <LogoMark tone={tone} />}
-      <span
-        className={cn(
-          "font-display text-[22px] leading-none font-semibold tracking-[-0.02em]",
-          tone === "graphite" ? "text-night" : "text-paper",
-        )}
-      >
-        akiba
-      </span>
+      <LogoMark inverse={inverse} className="size-7" />
+      <span className={cn("text-[17px] leading-none font-bold tracking-[0.02em]", inverse ? "text-paper" : "text-ink")}>AKIBA</span>
     </span>
   );
 }

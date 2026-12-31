@@ -2,49 +2,54 @@
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/overlay";
+import { InlineNotice } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useSetAgentActive } from "@/hooks/queries";
 import type { Agent } from "@/types/api";
 
-/** Confirmation before (de)activating an account. Business refusals (self, last admin) come from the API. */
-export function ToggleAgentDialog({ agent, onClose }: { agent: Agent | null; onClose: () => void }) {
+/** Confirmation before (de)activating an account. Refusals (self, last admin) come from the API. */
+export function ToggleAgentDialog({ agent, open, onClose }: { agent: Agent; open: boolean; onClose: () => void }) {
   const { notify } = useToast();
-  const mutation = useSetAgentActive();
-  if (!agent) return null;
-  const deactivating = agent.is_active;
+  const change = useSetAgentActive();
+  const off = agent.is_active;
+  const close = () => {
+    change.reset();
+    onClose();
+  };
+
   return (
     <Dialog
-      open
-      onClose={onClose}
-      title={deactivating ? `Désactiver ${agent.full_name} ?` : `Réactiver ${agent.full_name} ?`}
-      description={
-        deactivating
-          ? "Le compte ne pourra plus se connecter et ses sessions ouvertes sont révoquées. Son historique d'opérations est conservé."
-          : "Le compte pourra de nouveau se connecter à AKIBA."
-      }
+      open={open}
+      onClose={close}
+      dismissible={!change.isPending}
+      title={off ? `Désactiver ${agent.full_name} ?` : `Réactiver ${agent.full_name} ?`}
+      description={off ? "Son accès à AKIBA est coupé immédiatement, y compris sur les écrans déjà ouverts. Son historique est conservé." : "La personne pourra de nouveau se connecter avec son email et son mot de passe."}
       footer={
         <>
-          <Button variant="ghost" onClick={onClose} disabled={mutation.isPending}>Annuler</Button>
+          <Button variant="outline" onClick={close} disabled={change.isPending}>
+            Annuler
+          </Button>
           <Button
-            variant={deactivating ? "danger" : "primary"}
-            loading={mutation.isPending}
+            variant={off ? "danger" : "primary"}
+            loading={change.isPending}
             onClick={() =>
-              mutation.mutate(
-                { id: agent.id, active: !agent.is_active },
+              change.mutate(
+                { id: agent.id, active: !off },
                 {
                   onSuccess: (a) => {
                     notify({ tone: "success", title: a.is_active ? "Compte réactivé" : "Compte désactivé", description: a.full_name });
-                    onClose();
+                    close();
                   },
-                  onError: (e) => notify({ tone: "error", title: "Action refusée", description: e instanceof Error ? e.message : undefined }),
                 },
               )
             }
           >
-            {deactivating ? "Désactiver le compte" : "Réactiver le compte"}
+            {off ? "Désactiver le compte" : "Réactiver le compte"}
           </Button>
         </>
       }
-    />
+    >
+      {change.isError && <InlineNotice tone="danger">{change.error.message}</InlineNotice>}
+    </Dialog>
   );
 }

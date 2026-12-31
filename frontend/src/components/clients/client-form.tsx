@@ -5,36 +5,37 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select, Textarea } from "@/components/ui/field";
+import { Field, Input, Select } from "@/components/ui/field";
 import { InlineNotice } from "@/components/ui/states";
 import { isApiError } from "@/lib/api-error";
+import { dayKey } from "@/lib/format";
 import type { Client, CreateClientPayload, UpdateClientPayload } from "@/types/api";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => dayKey(new Date());
 
 const schema = z.object({
-  first_name: z.string().trim().min(1, "Le prénom est obligatoire.").max(100, "100 caractères maximum."),
-  last_name: z.string().trim().min(1, "Le nom est obligatoire.").max(100, "100 caractères maximum."),
-  gender: z.enum(["MALE", "FEMALE"], { message: "Sélectionnez le sexe." }),
+  first_name: z.string().trim().min(1, "Le prénom est obligatoire.").max(100, "100 caractères au plus."),
+  last_name: z.string().trim().min(1, "Le nom est obligatoire.").max(100, "100 caractères au plus."),
+  gender: z.enum(["MALE", "FEMALE"], { message: "Choisissez le genre." }),
   birth_date: z
     .string()
     .min(1, "La date de naissance est obligatoire.")
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide.")
-    .refine((v) => v <= today(), "La date ne peut pas être dans le futur.")
+    .refine((v) => v < today(), "La date de naissance doit être passée.")
     .refine((v) => v >= "1900-01-01", "Date invalide."),
   phone_number: z
     .string()
     .trim()
-    .transform((v) => v.replace(/[\s.-]/g, ""))
-    .pipe(z.string().regex(/^\+?\d{8,15}$/, "Numéro invalide (8 à 15 chiffres, indicatif + accepté).")),
+    .transform((v) => v.replace(/[\s.()-]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{8,15}$/, "8 à 15 chiffres, avec ou sans indicatif.")),
   email: z
     .string()
     .trim()
     .max(254)
     .refine((v) => v === "" || z.email().safeParse(v).success, "Adresse email invalide."),
-  address: z.string().trim().min(1, "L'adresse est obligatoire.").max(500, "500 caractères maximum."),
-  identity_document_type: z.enum(["NATIONAL_ID", "PASSPORT"], { message: "Sélectionnez le type de pièce." }),
-  identity_document_number: z.string().trim().min(3, "Numéro de pièce trop court.").max(100, "100 caractères maximum."),
+  address: z.string().trim().min(1, "L'adresse est obligatoire.").max(255, "255 caractères au plus."),
+  identity_document_type: z.enum(["NATIONAL_ID", "PASSPORT"], { message: "Choisissez le type de pièce." }),
+  identity_document_number: z.string().trim().min(3, "Numéro de pièce trop court.").max(50, "50 caractères au plus."),
   is_active: z.boolean(),
 });
 
@@ -43,16 +44,15 @@ type FormOutput = z.output<typeof schema>;
 
 const FIELDS = Object.keys(schema.shape) as (keyof FormInput)[];
 
-function Section({ index, title, description, children }: { index: string; title: string; description: string; children: React.ReactNode }) {
+function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-6 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-12">
+    <fieldset className="grid gap-x-10 gap-y-4 border-t border-line p-4 first:border-t-0 md:p-6 lg:grid-cols-[260px_minmax(0,1fr)]">
       <legend className="sr-only">{title}</legend>
-      <div className="lg:col-span-4">
-        <p className="text-[12px] font-medium text-emerald">{index}</p>
-        <h2 className="mt-2 text-lg font-semibold text-ink">{title}</h2>
-        <p className="mt-1 text-[13.5px] leading-relaxed text-ink-muted">{description}</p>
+      <div>
+        <h2 className="text-[16px] font-semibold">{title}</h2>
+        <p className="mt-1 text-[13px] text-ink-soft">{description}</p>
       </div>
-      <div className="grid gap-5 sm:grid-cols-2 lg:col-span-8">{children}</div>
+      <div className="grid gap-4 sm:grid-cols-2">{children}</div>
     </fieldset>
   );
 }
@@ -92,12 +92,13 @@ export function ClientForm({
       : {
           first_name: "",
           last_name: "",
-          gender: undefined,
+          // Empty on purpose: this choice is final, it must never be made by default.
+          gender: "" as never,
           birth_date: "",
           phone_number: "",
           email: "",
           address: "",
-          identity_document_type: undefined,
+          identity_document_type: "" as never,
           identity_document_number: "",
           is_active: true,
         },
@@ -131,96 +132,95 @@ export function ClientForm({
             mapped = true;
           }
         }
-        setError("root.server", { type: "server", message: mapped ? "Le serveur a refusé certaines informations." : error.message });
+        setError("root.server", { type: "server", message: mapped ? "Corrigez les champs signalés, puis enregistrez de nouveau." : error.message });
       } else {
-        setError("root.server", { type: "server", message: "Une erreur inattendue est survenue." });
+        setError("root.server", { type: "server", message: "L'enregistrement a échoué. Réessayez." });
       }
     }
   });
 
-  const lockedHint = "Non modifiable après création (règle du backend).";
-
   return (
-    <form onSubmit={submit} noValidate>
+    <form onSubmit={submit} noValidate className="max-w-[1040px]">
       {errors.root?.server && (
-        <InlineNotice tone="danger" className="mb-6">
-          {errors.root.server.message}
-        </InlineNotice>
+        <div role="alert" className="mb-4">
+          <InlineNotice tone="danger">{errors.root.server.message}</InlineNotice>
+        </div>
       )}
 
-      <Section index="A" title="Informations personnelles" description="Identité civile du titulaire du portefeuille.">
-        <Field label="Prénom" error={errors.first_name?.message} required>
-          {(p) => <Input {...p} {...register("first_name")} autoComplete="off" />}
-        </Field>
-        <Field label="Nom" error={errors.last_name?.message} required>
-          {(p) => <Input {...p} {...register("last_name")} autoComplete="off" />}
-        </Field>
-        <Field label="Sexe" error={errors.gender?.message} required={!editing} locked={editing} hint={editing ? lockedHint : undefined}>
-          {(p) => (
-            <Select {...p} {...register("gender")} disabled={editing}>
-              <option value="" disabled>Sélectionner…</option>
-              <option value="FEMALE">Femme</option>
-              <option value="MALE">Homme</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Date de naissance" error={errors.birth_date?.message} required={!editing} locked={editing} hint={editing ? lockedHint : undefined}>
-          {(p) => <Input {...p} {...register("birth_date")} type="date" max={today()} disabled={editing} />}
-        </Field>
-      </Section>
-
-      <Section index="B" title="Coordonnées" description="Le téléphone est unique : il sert à retrouver le client au guichet.">
-        <Field label="Téléphone" error={errors.phone_number?.message} required hint="Ex. +22890123456">
-          {(p) => <Input {...p} {...register("phone_number")} type="tel" inputMode="tel" autoComplete="off" className="tabular" />}
-        </Field>
-        <Field label="Email" error={errors.email?.message} hint="Facultatif — unique s'il est renseigné.">
-          {(p) => <Input {...p} {...register("email")} type="email" inputMode="email" autoComplete="off" />}
-        </Field>
-        <Field label="Adresse" error={errors.address?.message} required className="sm:col-span-2">
-          {(p) => <Textarea {...p} {...register("address")} rows={3} />}
-        </Field>
-      </Section>
-
-      <Section index="C" title="Identification" description="Pièce d'identité présentée lors de l'ouverture. Verrouillée après création.">
-        <Field label="Type de pièce" error={errors.identity_document_type?.message} required={!editing} locked={editing}>
-          {(p) => (
-            <Select {...p} {...register("identity_document_type")} disabled={editing}>
-              <option value="" disabled>Sélectionner…</option>
-              <option value="NATIONAL_ID">Carte nationale d&apos;identité</option>
-              <option value="PASSPORT">Passeport</option>
-            </Select>
-          )}
-        </Field>
-        <Field label="Numéro de pièce" error={errors.identity_document_number?.message} required={!editing} locked={editing}>
-          {(p) => <Input {...p} {...register("identity_document_number")} disabled={editing} autoComplete="off" className="font-mono" />}
-        </Field>
-      </Section>
-
-      {editing && (
-        <Section index="D" title="Statut" description="Un client inactif reste consultable ; son historique est conservé.">
-          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius-sm)] border border-line bg-paper p-4 sm:col-span-2">
-            <input type="checkbox" {...register("is_active")} className="mt-0.5 size-4 accent-[var(--emerald)]" />
-            <span>
-              <span className="block text-sm font-medium text-ink">Client actif</span>
-              <span className="block text-[13px] text-ink-muted">Décochez pour désactiver le client.</span>
-            </span>
-          </label>
+      <div className="rounded-panel border border-line bg-paper">
+        <Section title="Identité" description={editing ? "Le genre et la date de naissance sont figés depuis l'inscription." : "Comme sur la pièce d'identité. Le genre et la date de naissance ne seront plus modifiables."}>
+          <Field label="Prénom" error={errors.first_name?.message}>
+            {(p) => <Input {...p} {...register("first_name")} autoComplete="off" autoFocus={!editing} />}
+          </Field>
+          <Field label="Nom" error={errors.last_name?.message}>
+            {(p) => <Input {...p} {...register("last_name")} autoComplete="off" />}
+          </Field>
+          <Field label="Genre" error={errors.gender?.message} locked={editing}>
+            {(p) => (
+              <Select {...p} {...register("gender")} disabled={editing}>
+                <option value="" disabled>
+                  Choisir
+                </option>
+                <option value="FEMALE">Femme</option>
+                <option value="MALE">Homme</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Date de naissance" error={errors.birth_date?.message} locked={editing}>
+            {(p) => <Input {...p} {...register("birth_date")} type="date" min="1900-01-01" max={today()} disabled={editing} />}
+          </Field>
         </Section>
-      )}
 
-      {!editing && (
-        <InlineNotice tone="info" className="mb-2">
-          À l&apos;enregistrement, le backend crée automatiquement le portefeuille du client avec un solde de 0 FCFA.
-        </InlineNotice>
-      )}
+        <Section title="Pièce d'identité" description={editing ? "Figée depuis l'inscription." : "Une pièce ne peut servir qu'à un seul client. Elle ne sera plus modifiable."}>
+          <Field label="Type de pièce" error={errors.identity_document_type?.message} locked={editing}>
+            {(p) => (
+              <Select {...p} {...register("identity_document_type")} disabled={editing}>
+                <option value="" disabled>
+                  Choisir
+                </option>
+                <option value="NATIONAL_ID">Carte nationale d&apos;identité</option>
+                <option value="PASSPORT">Passeport</option>
+              </Select>
+            )}
+          </Field>
+          <Field label="Numéro de pièce" error={errors.identity_document_number?.message} locked={editing}>
+            {(p) => <Input {...p} {...register("identity_document_number")} disabled={editing} autoComplete="off" className="font-mono" />}
+          </Field>
+        </Section>
 
-      <div className="sticky bottom-0 -mx-4 mt-6 flex flex-col-reverse gap-2 border-t border-line bg-canvas/95 px-4 py-4 sm:mx-0 sm:flex-row sm:justify-end sm:bg-transparent sm:px-0">
-        <Button variant="ghost" onClick={onCancel} disabled={isSubmitting}>
+        <Section title="Coordonnées" description="Le téléphone est unique : c'est lui qui retrouve le client au guichet.">
+          <Field label="Téléphone" error={errors.phone_number?.message} hint={"Avec ou sans indicatif, par exemple +228\u00a090\u00a012\u00a034\u00a056"}>
+            {(p) => <Input {...p} {...register("phone_number")} type="tel" inputMode="tel" autoComplete="off" className="tabular" />}
+          </Field>
+          <Field label="Email" optional error={errors.email?.message}>
+            {(p) => <Input {...p} {...register("email")} type="email" inputMode="email" autoComplete="off" />}
+          </Field>
+          <Field label="Adresse" error={errors.address?.message} className="sm:col-span-2">
+            {(p) => <Input {...p} {...register("address")} autoComplete="off" />}
+          </Field>
+        </Section>
+
+        {editing && (
+          <Section title="Statut" description="L'historique est conservé dans tous les cas.">
+            <label className="flex cursor-pointer items-start gap-3 sm:col-span-2">
+              <input type="checkbox" {...register("is_active")} className="mt-0.5 size-5 accent-[var(--royal)]" />
+              <span>
+                <span className="block font-medium">Client actif</span>
+                <span className="block text-[13px] text-ink-soft">Un client désactivé ne peut plus faire de dépôt ni de retrait.</span>
+              </span>
+            </label>
+          </Section>
+        )}
+      </div>
+
+      <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
+        <Button variant="outline" size="lg" onClick={onCancel} disabled={isSubmitting}>
           Annuler
         </Button>
-        <Button type="submit" variant={editing ? "graphite" : "primary"} loading={isSubmitting} disabled={editing && !isDirty}>
-          {editing ? "Enregistrer les modifications" : "Créer le client et son wallet"}
+        <Button type="submit" size="lg" loading={isSubmitting} disabled={editing && !isDirty}>
+          {editing ? "Enregistrer les modifications" : "Créer le client"}
         </Button>
+        {!editing && <p className="text-[13px] text-ink-soft sm:ml-3">Son wallet s&apos;ouvre en même temps, à 0 FCFA.</p>}
       </div>
     </form>
   );

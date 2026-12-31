@@ -1,11 +1,12 @@
 "use client";
 
+import { PageHeader } from "@/components/ui/page-header";
 import { ErrorState } from "@/components/ui/states";
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="max-w-xl">
-      <h1 className="mb-4 text-2xl font-semibold text-ink">Cet écran a rencontré un problème</h1>
+      <PageHeader title="Cet écran n'a pas pu s'afficher" />
       <ErrorState error={error} onRetry={reset} />
     </div>
   );

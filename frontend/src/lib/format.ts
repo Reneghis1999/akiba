@@ -12,7 +12,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("fr-FR", {
   second: "2-digit",
   timeZone: TZ,
 });
-const birthFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" });
+const birthFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
 export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
 export const formatDateLong = (date: Date) => dateLongFmt.format(date);
@@ -30,11 +30,11 @@ export function dayKey(iso: string | Date): string {
 export function relativeDay(iso: string): string {
   const today = dayKey(new Date());
   const key = dayKey(iso);
-  if (key === today) return `Aujourd'hui · ${formatTime(iso)}`;
+  if (key === today) return `Aujourd'hui à ${formatTime(iso)}`;
   const y = new Date();
   y.setDate(y.getDate() - 1);
-  if (key === dayKey(y)) return `Hier · ${formatTime(iso)}`;
-  return `${formatDate(iso)} · ${formatTime(iso)}`;
+  if (key === dayKey(y)) return `Hier à ${formatTime(iso)}`;
+  return `${formatDate(iso)} à ${formatTime(iso)}`;
 }
 
 export function fullName(p: { first_name: string; last_name: string }): string {
@@ -54,3 +54,13 @@ export const TYPE_LABEL = { DEPOSIT: "Dépôt", WITHDRAWAL: "Retrait" } as const
 export const GENDER_LABEL = { MALE: "Homme", FEMALE: "Femme" } as const;
 export const DOCUMENT_LABEL = { NATIONAL_ID: "Carte nationale d'identité", PASSPORT: "Passeport" } as const;
 export const ROLE_LABEL = { ADMIN: "Administrateur", AGENT: "Agent" } as const;
+
+/** "+22890123456" → "+228 90 12 34 56". Numbers of another country keep their own digits, grouped by two. */
+export function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const code = digits.startsWith("228") && digits.length === 11 ? "228" : "";
+  const local = digits.slice(code.length);
+  if (phone.startsWith("+") && !code) return phone;
+  const pairs = local.length % 2 ? [local.slice(0, 1), ...(local.slice(1).match(/../g) ?? [])] : (local.match(/../g) ?? [local]);
+  return [code && `+${code}`, ...pairs].filter(Boolean).join("\u00a0");
+}

@@ -1,8 +1,7 @@
 import { api } from "./api";
-import type { OperationPayload, Paginated, Transaction, TransactionType } from "@/types/api";
+import type { OperationPayload, OperationPreview, Paginated, Transaction, TransactionType } from "@/types/api";
 
 export const TRANSACTIONS_PAGE_SIZE = 10;
-const MAX_PAGE_SIZE = 100;
 
 export interface TransactionFilters {
   page?: number;
@@ -37,6 +36,10 @@ export const listTransactions = (filters: TransactionFilters = {}, signal?: Abor
 /** `GET /api/v1/transactions/{id}/` */
 export const getTransaction = (id: string) => api<Transaction>(`transactions/${id}`);
 
+/** `POST /api/v1/transactions/preview/`: same checks as the operation, returns both balances, writes nothing. */
+export const previewOperation = (type: TransactionType, payload: OperationPayload) =>
+  api<OperationPreview>("transactions/preview", { method: "POST", body: { ...payload, transaction_type: type } });
+
 /**
  * `POST /api/v1/transactions/deposit/` or `/withdraw/`.
  * Django locks the wallet, checks the balance and writes the record atomically.
@@ -48,29 +51,3 @@ export const performOperation = (type: TransactionType, payload: OperationPayloa
     body: payload,
     idempotencyKey,
   });
-
-/**
- * Walks every page of a filtered list (page_size 100) so that statements are
- * computed on the complete data set, never on a single page.
- */
-export async function listAllTransactions(
-  filters: Omit<TransactionFilters, "page" | "page_size">,
-  opts: { signal?: AbortSignal; onProgress?: (loaded: number, total: number) => void; maxPages?: number } = {},
-): Promise<{ results: Transaction[]; count: number }> {
-  const maxPages = opts.maxPages ?? 200;
-  const results: Transaction[] = [];
-  let page = 1;
-  let count = 0;
-  for (;;) {
-    const data = await listTransactions({ ...filters, page, page_size: MAX_PAGE_SIZE }, opts.signal);
-    count = data.count;
-    results.push(...data.results);
-    opts.onProgress?.(results.length, count);
-    if (!data.next || page >= maxPages) break;
-    page += 1;
-  }
-  if (results.length < count) {
-    throw new Error(`Relevé incomplet : ${results.length} opérations chargées sur ${count}.`);
-  }
-  return { results, count };
-}

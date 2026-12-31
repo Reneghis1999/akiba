@@ -1,17 +1,18 @@
 import { cn } from "@/lib/cn";
 
 export function Skeleton({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("block animate-pulse rounded-[4px] bg-mist/70", className)} />;
+  return <span aria-hidden className={cn("block animate-pulse rounded-control bg-muted", className)} />;
 }
 
+/** Placeholder with the height of the real rows, so nothing jumps when data arrives. */
 export function SkeletonRows({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
-    <div className={cn("divide-y divide-line", className)} aria-busy="true" aria-label="Chargement">
+    <div className={cn("divide-y divide-line", className)} role="status" aria-label="Chargement">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex items-center gap-4 py-3.5">
-          <Skeleton className="size-8 rounded-full" />
-          <Skeleton className="h-3.5 w-1/3" />
-          <Skeleton className="ml-auto h-3.5 w-20" />
+        <div key={i} className="flex h-12 items-center gap-6 px-4">
+          <Skeleton className="h-3.5 w-1/4" />
+          <Skeleton className="h-3.5 w-1/6" />
+          <Skeleton className="ml-auto h-3.5 w-24" />
         </div>
       ))}
     </div>

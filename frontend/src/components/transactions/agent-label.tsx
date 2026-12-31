@@ -5,16 +5,16 @@ import Link from "next/link";
 import { useSession } from "@/providers/session-provider";
 import type { UserSummary } from "@/types/api";
 
-/** Operator name as returned by the API; "Vous" for the signed-in user. ADMIN gets a link to the agent file. */
+/** Operator name; "Vous" for the signed-in user. An ADMIN gets a link to the agent's page. */
 export function AgentLabel({ agent, link = true }: { agent: UserSummary; link?: boolean }) {
   const me = useSession();
-  if (agent.id === me.id) return <span className="font-medium text-ink">Vous</span>;
+  if (agent.id === me.id) return <span>Vous</span>;
   if (link && me.role === "ADMIN") {
     return (
-      <Link href={`/dashboard/agents/${agent.id}`} className="relative z-10 text-ink hover:text-emerald-deep hover:underline">
+      <Link href={`/dashboard/agents/${agent.id}`} className="underline-offset-4 hover:underline">
         {agent.full_name}
       </Link>
     );
   }
-  return <span className="text-ink">{agent.full_name}</span>;
+  return <span>{agent.full_name}</span>;
 }

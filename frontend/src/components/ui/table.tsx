@@ -1,0 +1,51 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+
+import { cn } from "@/lib/cn";
+
+/** Dense ledger table: 48px rows, hairlines, no zebra. Below md, each screen shows a list instead. */
+export function Table({ children, className, label }: { children: React.ReactNode; className?: string; label: string }) {
+  return (
+    <div className="scroll-thin overflow-x-auto">
+      <table aria-label={label} className={cn("w-full border-collapse text-left", className)}>
+        {children}
+      </table>
+    </div>
+  );
+}
+
+export function Th({ children, right, className, ...props }: { right?: boolean } & React.ThHTMLAttributes<HTMLTableCellElement>) {
+  return (
+    <th scope="col" className={cn("h-9 border-b border-line-strong px-4 text-[13px] font-medium whitespace-nowrap text-ink-soft", right && "text-right", className)} {...props}>
+      {children}
+    </th>
+  );
+}
+
+export function Td({ children, right, className, ...props }: { right?: boolean } & React.TdHTMLAttributes<HTMLTableCellElement>) {
+  return (
+    <td className={cn("h-12 border-b border-line px-4 py-1.5 group-last:border-b-0", right && "tabular text-right", className)} {...props}>
+      {children}
+    </td>
+  );
+}
+
+/** Clickable row. The same address must also be a real link in one of its cells (keyboard, new tab). */
+export function LinkRow({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+  const router = useRouter();
+  return (
+    <tr
+      className={cn("group cursor-pointer transition-colors hover:bg-canvas", className)}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest("a,button") || window.getSelection()?.toString()) return;
+        if (e.metaKey || e.ctrlKey) window.open(href, "_blank");
+        else router.push(href);
+      }}
+    >
+      {children}
+    </tr>
+  );
+}
+
+export const cellLink = "font-medium text-ink underline-offset-4 hover:underline";

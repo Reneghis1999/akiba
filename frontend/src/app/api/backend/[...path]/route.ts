@@ -22,11 +22,14 @@ const ALLOWED_AUTH = new Set(["me"]);
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** Only these files are served as such; anything else is sent as plain text, never as HTML. */
+const FILE_TYPES: Record<string, string> = { "application/pdf": "application/pdf", "text/csv": "text/csv; charset=utf-8" };
+
 type Ctx = { params: Promise<{ path: string[] }> };
 
 async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "PATCH") {
   const origin = getApiOrigin();
-  if (!origin) return bffError(503, "api_unconfigured", "L'adresse de l'API AKIBA n'est pas configurée sur ce déploiement.");
+  if (!origin) return bffError(503, "api_unconfigured");
   if (method !== "GET" && !isSameOrigin(request)) return bffError(403, "forbidden", "Origine de la requête refusée.");
 
   const { path } = await ctx.params;
@@ -42,7 +45,7 @@ async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "
   const hasRefresh = request.cookies.has(REFRESH_COOKIE);
   if (!access) return hasRefresh ? accessExpired() : sessionExpired();
 
-  const headers: Record<string, string> = { Accept: "application/json", Authorization: `Bearer ${access}` };
+  const headers: Record<string, string> = { Accept: request.headers.get("accept") ?? "application/json", Authorization: `Bearer ${access}` };
   const body = method === "GET" ? undefined : await request.text();
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const idempotencyKey = request.headers.get("idempotency-key");
@@ -55,13 +58,13 @@ async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "
       headers,
       body,
       cache: "no-store",
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+      signal: AbortSignal.timeout(path.at(-1) === "pdf" || path.at(-1) === "csv" ? 35_000 : UPSTREAM_TIMEOUT_MS),
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "TimeoutError") {
-      return bffError(504, "timeout", "Le serveur AKIBA met trop de temps à répondre.");
+      return bffError(504, "timeout");
     }
-    return bffError(502, "api_unreachable", "Le serveur AKIBA ne répond pas.");
+    return bffError(502, "api_unreachable");
   }
 
   const isJson = (upstream.headers.get("content-type") ?? "").includes("application/json");
@@ -70,15 +73,19 @@ async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "
   if (upstream.status === 401) {
     return hasRefresh ? accessExpired() : sessionExpired();
   } else if (upstream.status === 404 && !isJson) {
-    response = bffError(404, "endpoint_unavailable", `L'endpoint ${API_PREFIX}/${path.join("/")}/ n'est pas exposé par le backend.`);
+    response = bffError(404, "endpoint_unavailable");
   } else if (!isJson && upstream.status >= 500) {
     response = bffError(upstream.status, "server", "Le serveur AKIBA a rencontré une erreur.");
   } else {
-    const text = await upstream.text();
-    response = new NextResponse(text || null, {
+    // Bytes are passed through untouched: receipts and statements are binary PDF files.
+    const bytes = await upstream.arrayBuffer();
+    const type = (upstream.headers.get("content-type") ?? "").split(";")[0]!.trim();
+    response = new NextResponse(bytes.byteLength ? bytes : null, {
       status: upstream.status,
-      headers: { "Content-Type": isJson ? "application/json" : "text/plain; charset=utf-8" },
+      headers: { "Content-Type": isJson ? "application/json" : (FILE_TYPES[type] ?? "text/plain; charset=utf-8") },
     });
+    const disposition = upstream.headers.get("content-disposition");
+    if (disposition) response.headers.set("Content-Disposition", disposition);
     const replayed = upstream.headers.get("idempotent-replayed");
     if (replayed) response.headers.set("Idempotent-Replayed", replayed);
   }

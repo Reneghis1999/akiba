@@ -1,6 +1,6 @@
 import { ApiError, DEFAULT_MESSAGES, codeForStatus, parseErrorPayload } from "./api-error";
 
-type Query = Record<string, string | number | boolean | undefined | null>;
+export type Query = Record<string, string | number | boolean | undefined | null>;
 
 interface RequestOptions {
   method?: "GET" | "POST" | "PATCH";
@@ -10,6 +10,7 @@ interface RequestOptions {
   /** Sent as `Idempotency-Key`: replaying the same key never creates a second operation. */
   idempotencyKey?: string;
   timeoutMs?: number;
+  accept?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -45,7 +46,7 @@ export function renewSession(): Promise<boolean> {
 async function send(url: string, options: RequestOptions): Promise<Response> {
   const timeout = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = { Accept: options.accept ?? "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
   try {
@@ -69,6 +70,18 @@ async function send(url: string, options: RequestOptions): Promise<Response> {
  * `path` is relative to `/api/v1/`, without slashes: e.g. "clients", "clients/<id>/wallet".
  */
 export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return readResponse<T>(await call(path, options));
+}
+
+/** Fetches a file produced by Django (PDF, CSV) with the same session handling as `api`. */
+export async function apiFile(path: string, query?: Query): Promise<{ blob: Blob; filename: string }> {
+  const response = await call(path, { query, accept: "*/*", timeoutMs: 40_000 });
+  if (!response.ok) await readResponse(response); // throws the matching ApiError
+  const filename = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "")?.[1] ?? "document";
+  return { blob: await response.blob(), filename };
+}
+
+async function call(path: string, options: RequestOptions): Promise<Response> {
   const url = `/api/backend/${path.replace(/^\/+|\/+$/g, "")}${buildQuery(options.query)}`;
   let response = await send(url, options);
   if (response.status === 401 && (await peekCode(response)) === "access_expired") {
@@ -77,7 +90,7 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     }
     response = await send(url, options);
   }
-  return readResponse<T>(response);
+  return response;
 }
 
 async function peekCode(response: Response): Promise<string | null> {

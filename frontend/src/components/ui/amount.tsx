@@ -2,22 +2,21 @@ import { cn } from "@/lib/cn";
 import { formatAmount } from "@/lib/money";
 import type { DecimalString, TransactionType } from "@/types/api";
 
-/** Large editorial amount: figure + small currency suffix. */
-export function Amount({ value, className, currencyClassName }: { value: DecimalString | bigint; className?: string; currencyClassName?: string }) {
+/** Large amount in the narrow width, with a small currency unit. */
+export function Figure({ value, className }: { value: DecimalString; className?: string }) {
   return (
-    <span className={cn("tabular whitespace-nowrap", className)}>
+    <span className={cn("figure", className)}>
       {formatAmount(value, { currency: false })}
-      <span className={cn("ml-1.5 text-[0.42em] font-semibold tracking-[0.12em] opacity-70", currencyClassName)}>FCFA</span>
+      <span className="ml-[0.35em] text-[max(0.42em,12px)] font-medium tracking-normal opacity-75">FCFA</span>
     </span>
   );
 }
 
-/** Signed amount for ledgers: deposits +, withdrawals −. */
+/** Amount of an operation in a list: + for a deposit, − for a withdrawal. */
 export function SignedAmount({ value, type, className }: { value: DecimalString; type: TransactionType; className?: string }) {
-  const deposit = type === "DEPOSIT";
   return (
-    <span className={cn("tabular whitespace-nowrap font-semibold", deposit ? "text-success" : "text-ink", className)}>
-      {deposit ? "+" : "−"}
+    <span className={cn("tabular font-semibold whitespace-nowrap", className)}>
+      {type === "DEPOSIT" ? "+" : "−"}
       {formatAmount(value)}
     </span>
   );

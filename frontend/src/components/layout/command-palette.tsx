@@ -1,30 +1,37 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, CornerDownLeft, FilePlus2, Loader2, Search, UserPlus, Zap } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, FileText, Loader2, Search, UserPlus, UserRound, Zap } from "lucide-react";
 
 import { useClients } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
 import { cn } from "@/lib/cn";
-import { fullName, initials } from "@/lib/format";
+import { formatPhone } from "@/lib/format";
+import { formatAmount } from "@/lib/money";
 import { isApiError } from "@/lib/api-error";
 
-type Item =
-  | { kind: "client"; id: string; title: string; subtitle: string; badge: string; inactive: boolean }
-  | { kind: "action"; id: string; title: string; subtitle: string; href: string; icon: typeof Zap };
+interface Item {
+  id: string;
+  group: "Clients" | "Aller à";
+  title: string;
+  note?: string;
+  aside?: string;
+  href: string;
+  icon: typeof Zap;
+}
 
-const ACTIONS: Extract<Item, { kind: "action" }>[] = [
-  { kind: "action", id: "express", title: "Ouvrir AKIBA Express", subtitle: "Mode opérateur", href: "/dashboard/express", icon: Zap },
-  { kind: "action", id: "deposit", title: "Nouveau dépôt", subtitle: "Parcours guidé", href: "/dashboard/transactions/new?type=DEPOSIT", icon: ArrowDownLeft },
-  { kind: "action", id: "withdrawal", title: "Nouveau retrait", subtitle: "Parcours guidé", href: "/dashboard/transactions/new?type=WITHDRAWAL", icon: ArrowUpRight },
-  { kind: "action", id: "client", title: "Nouveau client", subtitle: "Création + wallet", href: "/dashboard/clients/new", icon: UserPlus },
-  { kind: "action", id: "docs", title: "Documents", subtitle: "Reçus et relevés", href: "/dashboard/receipts", icon: FilePlus2 },
+const ACTIONS: Item[] = [
+  { id: "deposit", group: "Aller à", title: "Nouveau dépôt", href: "/dashboard/transactions/new?type=DEPOSIT", icon: ArrowDownLeft },
+  { id: "withdrawal", group: "Aller à", title: "Nouveau retrait", href: "/dashboard/transactions/new?type=WITHDRAWAL", icon: ArrowUpRight },
+  { id: "client", group: "Aller à", title: "Nouveau client", href: "/dashboard/clients/new", icon: UserPlus },
+  { id: "express", group: "Aller à", title: "Express", href: "/dashboard/express", icon: Zap },
+  { id: "documents", group: "Aller à", title: "Documents", href: "/dashboard/documents", icon: FileText },
 ];
 
-/** Ctrl/⌘ + K — search clients by name or phone, or jump to an action. */
+/** Ctrl/⌘ + K from anywhere: find a client by name or phone and open them in Express. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (typeof document === "undefined") return null;
   return createPortal(<AnimatePresence>{open && <PaletteBody onClose={onClose} />}</AnimatePresence>, document.body);
@@ -32,49 +39,52 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
   const router = useRouter();
+  const listId = useId();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const debounced = useDebounced(query.trim(), 250);
+  const listRef = useRef<HTMLDivElement>(null);
+  const text = query.trim();
+  const debounced = useDebounced(text, 200);
   const searching = debounced.length >= 2;
-
-  const clients = useClients({ page: 1, search: debounced, page_size: 8 }, searching);
+  const clients = useClients({ page: 1, search: debounced, page_size: 7 }, searching);
+  const waiting = text.length >= 2 && (text !== debounced || clients.isFetching);
 
   const items: Item[] = useMemo(() => {
-    const clientItems: Item[] = searching
+    const found: Item[] = searching
       ? (clients.data?.results ?? []).map((c) => ({
-          kind: "client",
           id: c.id,
-          title: fullName(c),
-          subtitle: c.phone_number,
-          badge: initials(c),
-          inactive: !c.is_active,
+          group: "Clients",
+          title: c.full_name,
+          note: c.is_active ? formatPhone(c.phone_number) : `${formatPhone(c.phone_number)}, désactivé`,
+          aside: formatAmount(c.wallet.balance),
+          href: `/dashboard/express?client=${c.id}`,
+          icon: UserRound,
         }))
       : [];
-    const q = query.trim().toLowerCase();
-    const actions = q ? ACTIONS.filter((a) => a.title.toLowerCase().includes(q)) : ACTIONS;
-    return [...clientItems, ...actions];
-  }, [clients.data, searching, query]);
+    const q = text.toLowerCase();
+    return [...found, ...(q ? ACTIONS.filter((a) => a.title.toLowerCase().includes(q)) : ACTIONS)];
+  }, [clients.data, searching, text]);
 
   useEffect(() => {
-    const id = requestAnimationFrame(() => inputRef.current?.focus());
+    const previous = document.activeElement as HTMLElement | null;
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
+    inputRef.current?.focus();
     return () => {
-      cancelAnimationFrame(id);
       document.body.style.overflow = overflow;
+      previous?.focus?.();
     };
   }, []);
 
   useEffect(() => {
-    listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
-  const choose = (item: Item | undefined) => {
+  const open = (item: Item | undefined) => {
     if (!item) return;
     onClose();
-    router.push(item.kind === "client" ? `/dashboard/express?client=${item.id}` : item.href);
+    router.push(item.href);
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -86,93 +96,82 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       setActive((a) => Math.max(0, a - 1));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(items[active]);
+      // Never open yesterday's result for a name that is still being searched.
+      if (!waiting) open(items[active]);
     } else if (e.key === "Escape") {
       onClose();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
     }
   };
 
-  const firstActionIndex = items.findIndex((i) => i.kind === "action");
-
   return (
-        <div className="fixed inset-0 z-[85] flex items-start justify-center px-3 pt-[12vh]">
-          <motion.div className="absolute inset-0 bg-night/55" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Recherche rapide"
-            className="relative w-full max-w-[620px] overflow-hidden rounded-[10px] bg-paper shadow-[0_24px_60px_-24px_rgba(10,10,10,0.6)]"
-            initial={{ opacity: 0, y: -10, scale: 0.99 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.15 }}
-            onKeyDown={onKeyDown}
-          >
-            <div className="flex items-center gap-3 border-b border-line px-4">
-              {clients.isFetching ? <Loader2 className="size-[18px] animate-spin text-graphite" aria-hidden /> : <Search className="size-[18px] text-graphite" aria-hidden />}
-              <input
-                ref={inputRef}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setActive(0);
-                }}
-                placeholder="Nom, prénom ou téléphone du client…"
-                className="h-14 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink-muted/70"
-                role="combobox"
-                aria-expanded="true"
-                aria-controls="palette-results"
-                aria-activedescendant={items[active] ? `palette-${items[active].kind}-${items[active].id}` : undefined}
-                aria-autocomplete="list"
-              />
-              <kbd className="hidden rounded border border-line bg-canvas px-1.5 py-px font-mono text-[10.5px] text-ink-muted sm:block">Échap</kbd>
-            </div>
-
-            <ul id="palette-results" ref={listRef} role="listbox" className="scrollbar-thin max-h-[52vh] overflow-y-auto py-2">
-              {searching && clients.isError && (
-                <li className="px-4 py-3 text-sm text-danger">
-                  {isApiError(clients.error) ? clients.error.message : "Recherche impossible."}
-                </li>
-              )}
-              {searching && !clients.isFetching && !clients.isError && clients.data?.results.length === 0 && (
-                <li className="px-4 py-3 text-sm text-ink-muted">Aucun client pour « {debounced} ».</li>
-              )}
-              {!searching && query.trim().length === 1 && <li className="px-4 py-2 text-[13px] text-ink-muted">Saisissez au moins 2 caractères.</li>}
-              {items.map((item, index) => (
-                <li key={`${item.kind}-${item.id}`}>
-                  {index === 0 && item.kind === "client" && <p className="px-4 pt-1 pb-1.5 text-[12px] font-medium text-ink-muted">Clients</p>}
-                  {index === firstActionIndex && <p className="px-4 pt-2 pb-1.5 text-[12px] font-medium text-ink-muted">Actions</p>}
-                  <div
-                    id={`palette-${item.kind}-${item.id}`}
-                    role="option"
-                    aria-selected={index === active}
-                    data-index={index}
-                    onMouseMove={() => setActive(index)}
-                    onClick={() => choose(item)}
-                    className={cn("mx-2 flex cursor-pointer items-center gap-3 rounded-[6px] px-2.5 py-2", index === active ? "bg-canvas" : "")}
-                  >
-                    {item.kind === "client" ? (
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-graphite font-display text-[12px] font-semibold text-paper">{item.badge}</span>
-                    ) : (
-                      <span className="grid size-8 shrink-0 place-items-center rounded-[6px] border border-line text-graphite">
-                        <item.icon className="size-4" aria-hidden />
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14px] font-medium text-ink">{item.title}</span>
-                      <span className="block truncate text-[12.5px] text-ink-muted tabular">{item.subtitle}</span>
-                    </span>
-                    {item.kind === "client" && item.inactive && <span className="text-[11px] font-medium text-warning">Inactif</span>}
-                    {index === active && <CornerDownLeft className="size-3.5 text-ink-muted" aria-hidden />}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            <div className="flex items-center gap-4 border-t border-line bg-canvas/60 px-4 py-2 text-[11.5px] text-ink-muted">
-              <span><kbd className="font-mono">↑↓</kbd> naviguer</span>
-              <span><kbd className="font-mono">Entrée</kbd> ouvrir dans Express</span>
-            </div>
-          </motion.div>
+    <div className="no-print fixed inset-0 z-[85] flex items-start justify-center px-3 pt-[10vh]">
+      <motion.div className="absolute inset-0 bg-ink/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} onClick={onClose} />
+      <motion.div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Rechercher un client"
+        className="relative w-full max-w-[600px] overflow-hidden rounded-overlay bg-paper shadow-overlay"
+        initial={{ opacity: 0, y: -8 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.12 }}
+        onKeyDown={onKeyDown}
+      >
+        <div className="flex items-center gap-3 border-b border-line-strong px-4">
+          {waiting ? <Loader2 className="size-5 animate-spin text-ink-soft" aria-hidden /> : <Search className="size-5 text-ink-soft" aria-hidden />}
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+            placeholder="Nom ou téléphone du client"
+            aria-label="Nom ou téléphone du client"
+            className="h-14 min-w-0 flex-1 bg-transparent text-[18px] outline-none placeholder:text-ink-soft"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={listId}
+            aria-activedescendant={items[active] ? `${listId}-${active}` : undefined}
+            aria-autocomplete="list"
+            autoComplete="off"
+          />
+          <button type="button" onClick={onClose} tabIndex={-1} className="text-[13px] text-ink-soft hover:text-ink">
+            Fermer
+          </button>
         </div>
+
+        <div id={listId} ref={listRef} role="listbox" aria-label="Résultats" className="scroll-thin max-h-[56vh] overflow-y-auto p-2">
+          {searching && clients.isError && <p className="px-3 py-3 text-danger">{isApiError(clients.error) ? clients.error.message : "La recherche a échoué."}</p>}
+          {searching && !waiting && clients.data?.results.length === 0 && <p className="px-3 py-3 text-ink-soft">Aucun client ne correspond à « {debounced} ».</p>}
+          {items.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <div key={`${item.group}-${item.id}`}>
+                {item.group !== items[index - 1]?.group && <p className="px-3 pt-2 pb-1 text-[13px] text-ink-soft">{item.group}</p>}
+                <div
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  data-index={index}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => open(item)}
+                  className={cn("flex min-h-11 items-center gap-3 rounded-control px-3 py-1.5", index === active && "bg-royal-wash", item.group === "Clients" && waiting && "opacity-50")}
+                >
+                  <Icon className="size-4 shrink-0 text-ink-soft" aria-hidden />
+                  <span className="min-w-0 flex-1 truncate">
+                    <span className="font-medium">{item.title}</span>
+                    {item.note && <span className="tabular ml-2 text-[13px] text-ink-soft">{item.note}</span>}
+                  </span>
+                  {item.aside && <span className="tabular text-[13px] font-medium">{item.aside}</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </motion.div>
+    </div>
   );
 }

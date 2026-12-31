@@ -1,36 +1,37 @@
+import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+
 import { cn } from "@/lib/cn";
+import { ROLE_LABEL, TYPE_LABEL } from "@/lib/format";
+import type { TransactionType, UserRole } from "@/types/api";
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "graphite" | "emerald";
-
-const tones: Record<Tone, string> = {
-  neutral: "bg-canvas text-ink-muted border-line",
-  success: "bg-success-bg text-success border-success/20",
-  warning: "bg-warning-bg text-warning border-warning/20",
-  danger: "bg-danger-bg text-danger border-danger/20",
-  info: "bg-info-bg text-info border-info/20",
-  graphite: "bg-graphite text-paper border-graphite",
-  emerald: "bg-emerald/10 text-emerald-deep border-emerald/25",
-};
-
-export function Badge({ tone = "neutral", dot, className, children }: { tone?: Tone; dot?: boolean; className?: string; children: React.ReactNode }) {
+/** Dot and word: the state never relies on colour alone. */
+export function StatusBadge({ active, className }: { active: boolean; className?: string }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-[4px] border px-2 py-0.5 text-[11.5px] font-semibold uppercase tracking-[0.06em]",
-        tones[tone],
-        className,
-      )}
-    >
-      {dot && <span className="size-1.5 rounded-full bg-current" aria-hidden />}
-      {children}
+    <span className={cn("inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap", active ? "text-ink" : "text-ink-soft", className)}>
+      <span className={cn("size-2 rounded-full", active ? "bg-success" : "border border-ink-soft")} aria-hidden />
+      {active ? "Actif" : "Désactivé"}
     </span>
   );
 }
 
-export function StatusBadge({ active }: { active: boolean }) {
+export function RoleBadge({ role }: { role: UserRole }) {
   return (
-    <Badge tone={active ? "success" : "neutral"} dot>
-      {active ? "Actif" : "Inactif"}
-    </Badge>
+    <span className={cn("inline-flex rounded-control px-1.5 py-0.5 text-[12px] font-medium whitespace-nowrap", role === "ADMIN" ? "bg-ink text-paper" : "bg-muted text-ink")}>
+      {ROLE_LABEL[role]}
+    </span>
+  );
+}
+
+/** Blue arrow in for a deposit, brass arrow out for a withdrawal. */
+export function TypeMark({ type, label = true, className }: { type: TransactionType; label?: boolean; className?: string }) {
+  const deposit = type === "DEPOSIT";
+  const Icon = deposit ? ArrowDownLeft : ArrowUpRight;
+  return (
+    <span className={cn("inline-flex items-center gap-2 align-middle font-medium whitespace-nowrap", className)}>
+      <span className={cn("grid size-6 place-items-center rounded-control", deposit ? "bg-royal-wash text-royal" : "bg-brass-wash text-brass-deep")}>
+        <Icon className="size-4" aria-hidden />
+      </span>
+      {label ? TYPE_LABEL[type] : <span className="sr-only">{TYPE_LABEL[type]}</span>}
+    </span>
   );
 }

@@ -1,25 +1,37 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Poppins } from "next/font/google";
+import localFont from "next/font/local";
 
 import "./globals.css";
 
-const poppins = Poppins({ subsets: ["latin"], variable: "--font-poppins", display: "swap", weight: ["400", "500", "600", "700"] });
-const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap", weight: ["400", "500"] });
+const plex = localFont({
+  src: "./fonts/IBMPlexSans-Variable.woff2",
+  variable: "--font-plex",
+  display: "swap",
+  weight: "100 700",
+  declarations: [{ prop: "font-stretch", value: "75% 100%" }],
+});
+const plexMono = localFont({
+  src: [
+    { path: "./fonts/IBMPlexMono-Regular.woff2", weight: "400" },
+    { path: "./fonts/IBMPlexMono-Medium.woff2", weight: "500" },
+  ],
+  variable: "--font-plex-mono",
+  display: "swap",
+  preload: false,
+});
 
 export const metadata: Metadata = {
-  title: { default: "AKIBA · Back-office", template: "%s · AKIBA" },
+  title: { default: "AKIBA", template: "%s · AKIBA" },
   description: "Application interne AKIBA : clients, wallets, dépôts et retraits. Accès réservé au personnel.",
   applicationName: "AKIBA",
   robots: { index: false, follow: false },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#0A0A0A",
-};
+export const viewport: Viewport = { themeColor: "#1E3A8A" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="fr" className={`${poppins.variable} ${jetbrains.variable}`}>
+    <html lang="fr" className={`${plex.variable} ${plexMono.variable}`}>
       <body className="min-h-dvh">{children}</body>
     </html>
   );

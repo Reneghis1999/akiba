@@ -21,8 +21,8 @@ export async function POST(request: NextRequest) {
     setSessionCookies(response, result);
     return response;
   }
-  if (result.reason === "unreachable") return bffError(502, "api_unreachable", "Le serveur AKIBA ne répond pas.");
-  if (result.reason === "unconfigured") return bffError(503, "api_unconfigured", "L'adresse de l'API AKIBA n'est pas configurée.");
+  if (result.reason === "unreachable") return bffError(502, "api_unreachable");
+  if (result.reason === "unconfigured") return bffError(503, "api_unconfigured");
   const response = bffError(
     401,
     "session_expired",

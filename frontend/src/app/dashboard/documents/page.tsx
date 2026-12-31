@@ -2,14 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { SkeletonRows } from "@/components/ui/skeleton";
-import { WalletsView } from "./wallets-view";
+import { DocumentsView } from "./documents-view";
 
-export const metadata: Metadata = { title: "Wallets" };
+export const metadata: Metadata = { title: "Documents" };
 
-export default function WalletsPage() {
+export default function DocumentsPage() {
   return (
     <Suspense fallback={<SkeletonRows rows={8} />}>
-      <WalletsView />
+      <DocumentsView />
     </Suspense>
   );
 }

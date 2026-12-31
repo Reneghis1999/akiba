@@ -1,5 +1,5 @@
 import { api } from "./api";
-import type { Agent, AgentActivity, CreateAgentPayload, CurrentUser, Paginated, UserRole } from "@/types/api";
+import type { Agent, AgentActivity, CreateAgentPayload, CurrentUser, Paginated, UpdateAgentPayload, UserRole } from "@/types/api";
 
 /** `GET /api/v1/auth/me/` (read-only) */
 export const getCurrentUser = () => api<CurrentUser>("auth/me");
@@ -26,6 +26,9 @@ export const getAgentActivity = (id: string) => api<AgentActivity>(`users/${id}/
 
 /** `POST /api/v1/users/` (ADMIN) */
 export const createAgent = (payload: CreateAgentPayload) => api<Agent>("users", { method: "POST", body: payload });
+
+/** `PATCH /api/v1/users/{id}/` (ADMIN) */
+export const updateAgent = (id: string, payload: UpdateAgentPayload) => api<Agent>(`users/${id}`, { method: "PATCH", body: payload });
 
 /** `POST /api/v1/users/{id}/activate/` · `/deactivate/` (ADMIN). Deactivation revokes the agent's sessions. */
 export const setAgentActive = (id: string, active: boolean) =>

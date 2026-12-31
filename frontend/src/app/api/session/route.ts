@@ -23,7 +23,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return bffError(403, "forbidden", "Origine de la requête refusée.");
   const origin = getApiOrigin();
-  if (!origin) return bffError(503, "api_unconfigured", "L'adresse de l'API AKIBA n'est pas configurée.");
+  if (!origin) return bffError(503, "api_unconfigured");
 
   let body: { email?: unknown; password?: unknown };
   try {
@@ -45,12 +45,12 @@ export async function POST(request: NextRequest) {
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     });
   } catch {
-    return bffError(502, "api_unreachable", "Le serveur AKIBA ne répond pas.");
+    return bffError(502, "api_unreachable");
   }
 
   const isJson = upstream.headers.get("content-type")?.includes("application/json");
   if (upstream.status === 404 && !isJson) {
-    return bffError(404, "endpoint_unavailable", "L'endpoint d'authentification /api/v1/auth/login/ n'existe pas encore sur le backend.");
+    return bffError(404, "endpoint_unavailable");
   }
 
   const payload: unknown = isJson ? await upstream.json() : null;
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 
   const data = payload as Partial<LoginResponse> | null;
   if (!data || typeof data.access !== "string" || typeof data.refresh !== "string") {
-    return bffError(502, "server", "Réponse d'authentification inattendue du backend.");
+    return bffError(502, "server", "Le serveur AKIBA a donné une réponse inattendue. Réessayez.");
   }
 
   const response = NextResponse.json({ user: data.user ?? null });

@@ -1,38 +1,42 @@
 "use client";
 
 import { forwardRef } from "react";
-import { Search, X } from "lucide-react";
+import { Loader2, Search, X } from "lucide-react";
 
 import { cn } from "@/lib/cn";
+import { controlClass } from "./field";
 
 export const SearchInput = forwardRef<
   HTMLInputElement,
-  { value: string; onChange: (v: string) => void; placeholder?: string; className?: string; label: string; kbd?: string } & Omit<
+  { value: string; onChange: (v: string) => void; label: string; busy?: boolean; className?: string; inputClassName?: string } & Omit<
     React.InputHTMLAttributes<HTMLInputElement>,
     "value" | "onChange"
   >
->(function SearchInput({ value, onChange, placeholder, className, label, kbd, ...rest }, ref) {
+>(function SearchInput({ value, onChange, className, inputClassName, label, busy, ...rest }, ref) {
+  const Icon = busy ? Loader2 : Search;
   return (
     <div className={cn("relative", className)}>
-      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-muted" aria-hidden />
+      <Icon className={cn("pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-soft", busy && "animate-spin")} aria-hidden />
       <input
         ref={ref}
         type="search"
+        autoComplete="off"
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        className="h-10 w-full rounded-[var(--radius-sm)] border border-line bg-paper pl-9 pr-16 text-sm outline-none placeholder:text-ink-muted/70 focus:border-graphite focus:ring-2 focus:ring-graphite/15 [&::-webkit-search-cancel-button]:hidden"
+        className={controlClass(false, cn("pr-10 pl-9", inputClassName))}
         {...rest}
       />
-      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center gap-1">
-        {value && (
-          <button type="button" onClick={() => onChange("")} className="rounded p-1 text-ink-muted hover:text-ink" aria-label="Effacer la recherche">
-            <X className="size-3.5" />
-          </button>
-        )}
-        {kbd && !value && <kbd className="rounded border border-line bg-canvas px-1.5 py-px font-mono text-[10.5px] text-ink-muted">{kbd}</kbd>}
-      </div>
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-control text-ink-soft hover:text-ink"
+          aria-label="Effacer la recherche"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      )}
     </div>
   );
 });

@@ -1,7 +1,8 @@
 import type { DecimalString } from "@/types/api";
 
 /**
- * Exact money arithmetic on DRF decimal strings, using integer cents (bigint).
+ * Parsing and display of DRF decimal strings, exact to the cent (bigint).
+ * Balances are never calculated here: they always come from the API.
  * FCFA has no sub-unit in practice, but the backend stores 2 decimals.
  */
 
@@ -47,6 +48,13 @@ export function parseAmountInput(input: string): DecimalString | null {
   return fromCents(toCents(cleaned));
 }
 
-/** Backend limit: DecimalField(max_digits=12, decimal_places=2) → < 10 000 000 000. */
-/** Per-operation ceiling enforced by Django (AKIBA_MAX_OPERATION_AMOUNT = 10 000 000 FCFA). */
-export const MAX_AMOUNT_CENTS = 1_000_000_000n;
+/**
+ * Groups thousands while the operator types ("100000" → "100 000").
+ * Anything that is not a plain number is returned as typed, for the error message to explain.
+ */
+export function groupAmountInput(input: string): string {
+  const cleaned = input.replace(/[\s\u00a0\u202f]/g, "");
+  const match = /^(\d+)([.,]\d*)?$/.exec(cleaned);
+  if (!match) return input;
+  return groupThousands(match[1]!.replace(/^0+(?=\d)/, "")) + (match[2] ?? "").replace(".", ",");
+}

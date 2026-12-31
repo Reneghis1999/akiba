@@ -9,6 +9,14 @@ export function proxy(request: NextRequest) {
   const hasSession = request.cookies.has("akiba_refresh");
   const { pathname, search } = request.nextUrl;
 
+  // No public page: the root only sends staff to the right place.
+  if (pathname === "/") {
+    const url = request.nextUrl.clone();
+    url.pathname = hasSession ? "/dashboard" : "/login";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
+
   if (pathname.startsWith("/dashboard") && !hasSession) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -28,5 +36,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/login"],
+  matcher: ["/", "/dashboard/:path*", "/login"],
 };

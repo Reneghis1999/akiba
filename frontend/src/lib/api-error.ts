@@ -53,7 +53,7 @@ function toStringList(value: unknown): string[] {
   return [];
 }
 
-/** Translations for the stock English messages of the reference backend. */
+/** Translations for the stock English messages Django and DRF can still send. */
 const MESSAGE_FR: Record<string, string> = {
   "Insufficient balance.": "Solde insuffisant pour ce retrait.",
   "Amount must be greater than zero.": "Le montant doit être supérieur à zéro.",
@@ -81,6 +81,8 @@ export function translateMessage(message: string): string {
   if (/^Date has wrong format/.test(message)) return "Format de date invalide.";
   if (/^"[^"]+" is not a valid choice\.$/.test(message)) return "Valeur non autorisée.";
   if (/^Ensure that there are no more than \d+ digits in total\.$/.test(message)) return "Montant trop élevé.";
+  const wait = /^(?:Requête ralentie|Request was throttled).*?(\d+)/.exec(message);
+  if (wait) return `Trop de tentatives. Réessayez dans ${wait[1]} secondes.`;
   return message;
 }
 
@@ -137,9 +139,9 @@ export function codeForStatus(status: number): ApiErrorCode {
 
 export const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   network: "Connexion impossible. Vérifiez votre réseau.",
-  api_unconfigured: "L'adresse de l'API AKIBA n'est pas configurée sur ce déploiement.",
-  api_unreachable: "Le serveur AKIBA ne répond pas.",
-  endpoint_unavailable: "Cette fonctionnalité n'est pas encore exposée par le backend.",
+  api_unconfigured: "L'application n'est reliée à aucun serveur AKIBA. Prévenez un administrateur.",
+  api_unreachable: "Le serveur AKIBA ne répond pas. Réessayez dans un instant.",
+  endpoint_unavailable: "Le serveur AKIBA doit être mis à jour pour cette fonction. Prévenez un administrateur.",
   session_expired: "Votre session a expiré. Reconnectez-vous.",
   access_expired: "Votre session doit être renouvelée.",
   unauthenticated: "Authentification requise.",
@@ -148,7 +150,7 @@ export const DEFAULT_MESSAGES: Record<ApiErrorCode, string> = {
   validation: "Certaines informations sont invalides.",
   conflict: "Cette opération entre en conflit avec une opération existante.",
   rate_limited: "Trop de tentatives. Patientez une minute avant de réessayer.",
-  timeout: "Le serveur met trop de temps à répondre. Réessayez.",
+  timeout: "La réponse a pris trop de temps. Réessayez.",
   server: "Le serveur a rencontré une erreur.",
   unknown: "Une erreur inattendue est survenue.",
 };

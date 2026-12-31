@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAmount, fromCents, parseAmountInput, toCents } from "./money";
+import { formatAmount, fromCents, groupAmountInput, parseAmountInput, toCents } from "./money";
 
 describe("money", () => {
   it("converts DRF decimals to cents exactly", () => {
@@ -37,5 +37,13 @@ describe("money", () => {
 
   it("rejects malformed decimals", () => {
     expect(() => toCents("1e5")).toThrow();
+  });
+
+  it("groups thousands while typing and leaves the rest to validation", () => {
+    expect(groupAmountInput("100000")).toBe("100\u00a0000");
+    expect(groupAmountInput("0025000")).toBe("25\u00a0000");
+    expect(groupAmountInput("1500.5")).toBe("1\u00a0500,5");
+    expect(groupAmountInput("12a")).toBe("12a");
+    expect(parseAmountInput(groupAmountInput("1234567,89"))).toBe("1234567.89");
   });
 });

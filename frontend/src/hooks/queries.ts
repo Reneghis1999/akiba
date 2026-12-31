@@ -2,9 +2,10 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createClient, getClient, getClientWallet, listClients, updateClient, type ClientFilters } from "@/lib/clients";
+import { createClient, getClient, listClients, updateClient, type ClientFilters } from "@/lib/clients";
 import { getDashboard } from "@/lib/dashboard";
-import { getTransaction, listTransactions, performOperation, type TransactionFilters } from "@/lib/transactions";
+import { downloadReceipt, downloadStatement, getStatement, type Period } from "@/lib/documents";
+import { getTransaction, listTransactions, performOperation, previewOperation, type TransactionFilters } from "@/lib/transactions";
 import {
   createAgent,
   getAgent,
@@ -12,9 +13,10 @@ import {
   getCurrentUser,
   listAgents,
   setAgentActive,
+  updateAgent,
   type AgentFilters,
 } from "@/lib/users";
-import { listWallets, type WalletFilters } from "@/lib/wallets";
+import { getClientWallet } from "@/lib/wallets";
 import type {
   Agent,
   Client,
@@ -23,6 +25,7 @@ import type {
   OperationPayload,
   Transaction,
   TransactionType,
+  UpdateAgentPayload,
   UpdateClientPayload,
 } from "@/types/api";
 
@@ -32,11 +35,9 @@ export const qk = {
   clients: (filters: ClientFilters) => ["clients", "list", filters] as const,
   client: (id: string) => ["clients", "detail", id] as const,
   wallet: (clientId: string) => ["wallets", "client", clientId] as const,
-  wallets: (filters: WalletFilters) => ["wallets", "list", filters] as const,
   transactions: (filters: TransactionFilters) => ["transactions", "list", filters] as const,
   transaction: (id: string) => ["transactions", "detail", id] as const,
-  lastActivity: (clientId: string) => ["transactions", "last", clientId] as const,
-  statement: (clientId: string, from: string, to: string) => ["transactions", "statement", clientId, from, to] as const,
+  statement: (clientId: string, period: Period) => ["transactions", "statement", clientId, period] as const,
   agents: (filters: AgentFilters) => ["agents", "list", filters] as const,
   agent: (id: string) => ["agents", "detail", id] as const,
   agentActivity: (id: string) => ["agents", "activity", id] as const,
@@ -72,10 +73,6 @@ export function useWallet(clientId: string | undefined) {
   });
 }
 
-export function useWallets(filters: WalletFilters) {
-  return useQuery({ queryKey: qk.wallets(filters), queryFn: () => listWallets(filters), placeholderData: keepPreviousData });
-}
-
 export function useTransactions(filters: TransactionFilters, enabled = true) {
   return useQuery({
     queryKey: qk.transactions(filters),
@@ -89,13 +86,21 @@ export function useTransaction(id: string | undefined) {
   return useQuery({ queryKey: qk.transaction(id ?? ""), queryFn: () => getTransaction(id!), enabled: !!id, staleTime: Infinity });
 }
 
-/** Latest operation on a client's wallet. */
-export function useLastActivity(clientId: string | undefined) {
+export function useStatement(clientId: string, period: Period | null) {
   return useQuery({
-    queryKey: qk.lastActivity(clientId ?? ""),
-    queryFn: async () => (await listTransactions({ client: clientId, page_size: 1 })).results[0] ?? null,
-    enabled: !!clientId,
+    queryKey: qk.statement(clientId, period ?? { date_from: "", date_to: "" }),
+    queryFn: () => getStatement(clientId, period!),
+    enabled: !!period,
   });
+}
+
+/* Files are written by Django; these only expose the pending and error states. */
+export function useDownloadReceipt() {
+  return useMutation({ mutationFn: (transactionId: string) => downloadReceipt(transactionId) });
+}
+
+export function useDownloadStatement(clientId: string) {
+  return useMutation({ mutationFn: ({ period, format }: { period: Period; format: "pdf" | "csv" }) => downloadStatement(clientId, period, format) });
 }
 
 /** Resolves client records for ids kept locally (Express recents store ids only). */
@@ -134,6 +139,13 @@ export function useUpdateClient(id: string) {
       void qc.invalidateQueries({ queryKey: ["clients", "list"] });
       void qc.invalidateQueries({ queryKey: qk.dashboard });
     },
+  });
+}
+
+/** Asks Django what the operation would do. A mutation because the figures must be fresh every time. */
+export function usePreviewOperation() {
+  return useMutation({
+    mutationFn: ({ type, payload }: { type: TransactionType; payload: OperationPayload }) => previewOperation(type, payload),
   });
 }
 
@@ -181,6 +193,18 @@ export function useCreateAgent() {
     onSuccess: (agent: Agent) => {
       qc.setQueryData(qk.agent(agent.id), agent);
       void qc.invalidateQueries({ queryKey: ["agents", "list"] });
+    },
+  });
+}
+
+export function useUpdateAgent(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpdateAgentPayload) => updateAgent(id, payload),
+    onSuccess: (agent: Agent) => {
+      qc.setQueryData(qk.agent(agent.id), agent);
+      void qc.invalidateQueries({ queryKey: ["agents", "list"] });
+      void qc.invalidateQueries({ queryKey: qk.me });
     },
   });
 }

@@ -4,27 +4,25 @@ import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "graphite" | "outline" | "ghost" | "danger" | "inverse";
+type Variant = "primary" | "withdrawal" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-colors duration-150 " +
-  "disabled:pointer-events-none disabled:opacity-45 select-none rounded-[var(--radius-sm)] " +
-  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald";
+  "inline-flex items-center justify-center gap-2 rounded-control font-medium whitespace-nowrap select-none " +
+  "transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 aria-disabled:opacity-45";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-emerald text-paper hover:bg-emerald-deep",
-  graphite: "bg-graphite text-paper hover:bg-night",
-  outline: "border border-line bg-paper text-ink hover:border-graphite/40 hover:bg-canvas",
-  ghost: "text-ink hover:bg-mist/60",
-  danger: "border border-danger/30 bg-danger-bg text-danger hover:border-danger/60",
-  inverse: "bg-paper text-night hover:bg-mist",
+  primary: "bg-royal text-paper hover:bg-royal-deep active:bg-royal-deep",
+  withdrawal: "bg-brass text-paper hover:bg-brass-deep active:bg-brass-deep",
+  outline: "border border-control bg-paper text-ink hover:bg-muted active:bg-muted",
+  ghost: "text-ink hover:bg-muted active:bg-muted",
+  danger: "bg-danger text-paper hover:bg-[#991b1b]",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px]",
-  md: "h-10 px-4 text-sm",
-  lg: "h-12 px-5 text-[15px]",
+  sm: "h-8 px-3 text-[13px] max-md:h-10",
+  md: "h-10 px-4 text-[14px] max-md:h-11",
+  lg: "h-12 px-5 text-[16px]",
 };
 
 export function buttonClass(variant: Variant = "primary", size: Size = "md", className?: string) {
@@ -42,37 +40,36 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   return (
-    <button
-      ref={ref}
-      type={type}
-      className={buttonClass(variant, size, className)}
-      disabled={disabled || loading}
-      aria-busy={loading || undefined}
-      {...props}
-    >
+    <button ref={ref} type={type} className={buttonClass(variant, size, className)} disabled={disabled || loading} aria-busy={loading || undefined} {...props}>
       {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
       {children}
     </button>
   );
 });
 
-export function ButtonLink({
-  href,
-  variant = "primary",
-  size = "md",
-  className,
-  children,
-  ...rest
-}: {
-  href: string;
-  variant?: Variant;
-  size?: Size;
-  className?: string;
-  children: React.ReactNode;
-} & Omit<React.ComponentProps<typeof Link>, "href" | "className">) {
+export function ButtonLink({ href, variant, size, className, children, ...props }: { variant?: Variant; size?: Size } & React.ComponentProps<typeof Link>) {
   return (
-    <Link href={href} className={buttonClass(variant, size, className)} {...rest}>
+    <Link href={href} className={buttonClass(variant, size, className)} {...props}>
       {children}
     </Link>
   );
 }
+
+/** Square icon button. `label` is mandatory: it is the accessible name and the tooltip. */
+export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { label: string }>(function IconButton(
+  { label, className, children, type = "button", ...props },
+  ref,
+) {
+  return (
+    <button
+      ref={ref}
+      type={type}
+      aria-label={label}
+      title={label}
+      className={cn("inline-grid size-9 shrink-0 place-items-center rounded-control text-ink-soft transition-colors hover:bg-muted hover:text-ink max-md:size-11", className)}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+});

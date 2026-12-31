@@ -1,37 +1,25 @@
 "use client";
 
-import { AlertTriangle, CloudOff, Lock, PlugZap, RefreshCw, SearchX, ServerCrash } from "lucide-react";
+import { CloudOff, Lock, PlugZap, RefreshCw, SearchX, ServerCrash, TriangleAlert } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { isApiError, type ApiErrorCode } from "@/lib/api-error";
 import { Button } from "./button";
 
-export function EmptyState({
-  title,
-  description,
-  action,
-  icon,
-  className,
-}: {
-  title: string;
-  description?: React.ReactNode;
-  action?: React.ReactNode;
-  icon?: React.ReactNode;
-  className?: string;
-}) {
+/** Says what will appear here and offers the action that fills it. */
+export function EmptyState({ title, description, action, className }: { title: string; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-start gap-3 border-l-2 border-mist py-6 pl-5", className)}>
-      {icon && <div className="text-graphite/60">{icon}</div>}
+    <div className={cn("flex flex-col items-start gap-3 px-4 py-8", className)}>
       <div>
-        <p className="font-display text-lg font-semibold text-ink">{title}</p>
-        {description && <p className="mt-1 max-w-md text-sm leading-relaxed text-ink-muted">{description}</p>}
+        <p className="text-[16px] font-semibold text-ink">{title}</p>
+        {description && <p className="mt-1 max-w-md text-[14px] text-ink-soft">{description}</p>}
       </div>
       {action}
     </div>
   );
 }
 
-const ICONS: Partial<Record<ApiErrorCode, typeof AlertTriangle>> = {
+const ICONS: Partial<Record<ApiErrorCode, typeof TriangleAlert>> = {
   network: CloudOff,
   api_unreachable: ServerCrash,
   api_unconfigured: PlugZap,
@@ -41,50 +29,32 @@ const ICONS: Partial<Record<ApiErrorCode, typeof AlertTriangle>> = {
 };
 
 const TITLES: Partial<Record<ApiErrorCode, string>> = {
-  network: "Hors ligne",
-  api_unreachable: "Backend injoignable",
-  api_unconfigured: "API non configurée",
-  endpoint_unavailable: "Endpoint backend manquant",
+  network: "Connexion perdue",
+  api_unreachable: "Le serveur AKIBA ne répond pas",
+  api_unconfigured: "Serveur non configuré",
+  endpoint_unavailable: "Fonction indisponible sur ce serveur",
   forbidden: "Accès refusé",
   not_found: "Introuvable",
-  server: "Erreur serveur",
+  timeout: "Le serveur est trop lent",
+  server: "Erreur du serveur",
 };
 
-/** Explains an API failure precisely — never hides it behind placeholder data. */
-export function ErrorState({
-  error,
-  onRetry,
-  className,
-  compact,
-}: {
-  error: unknown;
-  onRetry?: () => void;
-  className?: string;
-  compact?: boolean;
-}) {
+const FALLBACK = "Une erreur inattendue est survenue. Réessayez, puis prévenez un administrateur si elle persiste.";
+
+/** Explains an API failure and offers a retry. Never hides it behind placeholder data. */
+export function ErrorState({ error, onRetry, className, compact }: { error: unknown; onRetry?: () => void; className?: string; compact?: boolean }) {
   const code: ApiErrorCode = isApiError(error) ? error.code : "unknown";
-  const Icon = ICONS[code] ?? AlertTriangle;
-  const message = error instanceof Error ? error.message : "Une erreur inattendue est survenue.";
+  const Icon = ICONS[code] ?? TriangleAlert;
+  const title = TITLES[code] ?? "Impossible d'afficher ces données";
+  const message = isApiError(error) ? error.message : FALLBACK;
   const retryable = !["forbidden", "not_found", "endpoint_unavailable", "api_unconfigured"].includes(code);
 
   return (
-    <div
-      role="alert"
-      className={cn(
-        "flex gap-3 rounded-[var(--radius-md)] border border-line bg-paper",
-        compact ? "p-3" : "p-5",
-        className,
-      )}
-    >
-      <Icon className={cn("shrink-0 text-emerald", compact ? "mt-0.5 size-4" : "mt-0.5 size-5")} aria-hidden />
+    <div role="alert" className={cn("flex gap-3 rounded-panel border border-line-strong bg-paper", compact ? "p-3" : "p-4", className)}>
+      <Icon className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className={cn("font-semibold text-ink", compact ? "text-sm" : "text-[15px]")}>{TITLES[code] ?? "Erreur"}</p>
-        <p className="mt-0.5 text-sm leading-relaxed text-ink-muted">{message}</p>
-        {code === "endpoint_unavailable" && !compact && (
-          <p className="mt-2 text-[12.5px] text-ink-muted">
-            Vérifiez que le backend AKIBA est à jour (migrations appliquées) et que <code className="font-mono text-[12px] text-graphite">AKIBA_API_URL</code> pointe vers lui.
-          </p>
-        )}
+        <p className="font-semibold text-ink">{title}</p>
+        {message.replace(/\.$/, "") !== title && <p className="mt-0.5 text-ink-soft">{message}</p>}
         {onRetry && retryable && (
           <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
             <RefreshCw className="size-3.5" aria-hidden /> Réessayer
@@ -95,27 +65,18 @@ export function ErrorState({
   );
 }
 
-export function InlineNotice({
-  tone = "info",
-  title,
-  children,
-  className,
-}: {
-  tone?: "info" | "warning" | "danger" | "success";
-  title?: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  const tones = {
-    info: "border-info/25 bg-info-bg text-info",
-    warning: "border-warning/25 bg-warning-bg text-warning",
-    danger: "border-danger/25 bg-danger-bg text-danger",
-    success: "border-success/25 bg-success-bg text-success",
-  };
+const TONES = {
+  info: "border-royal/20 bg-royal-wash text-royal-deep",
+  warning: "border-brass/25 bg-brass-wash text-brass-deep",
+  danger: "border-danger/25 bg-danger-wash text-danger",
+  success: "border-success/25 bg-success-wash text-success",
+};
+
+export function InlineNotice({ tone = "info", title, children, className }: { tone?: keyof typeof TONES; title?: string; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("rounded-[var(--radius-sm)] border px-3.5 py-2.5 text-[13px] leading-relaxed", tones[tone], className)}>
+    <div className={cn("rounded-control border px-3 py-2.5 text-[14px]", TONES[tone], className)}>
       {title && <p className="font-semibold">{title}</p>}
-      <div className={title ? "mt-0.5 opacity-90" : undefined}>{children}</div>
+      {children && <div className={title ? "mt-0.5" : undefined}>{children}</div>}
     </div>
   );
 }

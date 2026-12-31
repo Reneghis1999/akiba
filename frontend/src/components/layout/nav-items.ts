@@ -1,36 +1,34 @@
-import { FileText, LayoutGrid, ReceiptText, ShieldUser, UserRound, Users, Wallet, Zap } from "lucide-react";
+import { FileText, House, ReceiptText, ShieldUser, UserRound, Users, Zap } from "lucide-react";
 
 import type { UserRole } from "@/types/api";
 
 export interface NavItem {
   href: string;
   label: string;
-  icon: typeof LayoutGrid;
-  group: NavGroup;
+  icon: typeof House;
   roles?: UserRole[];
   exact?: boolean;
 }
 
-export type NavGroup = "Pilotage" | "Opérations" | "Registre" | "Administration" | "Compte";
-
-export const NAV_GROUPS: NavGroup[] = ["Pilotage", "Opérations", "Registre", "Administration", "Compte"];
-
-export const NAV_ITEMS: NavItem[] = [
-  { href: "/dashboard", label: "Vue d'ensemble", icon: LayoutGrid, group: "Pilotage", exact: true },
-  { href: "/dashboard/express", label: "Guichet express", icon: Zap, group: "Opérations" },
-  { href: "/dashboard/transactions", label: "Transactions", icon: ReceiptText, group: "Opérations" },
-  { href: "/dashboard/receipts", label: "Documents", icon: FileText, group: "Opérations" },
-  { href: "/dashboard/clients", label: "Clients", icon: Users, group: "Registre" },
-  { href: "/dashboard/wallets", label: "Wallets", icon: Wallet, group: "Registre" },
-  { href: "/dashboard/agents", label: "Agents", icon: ShieldUser, group: "Administration", roles: ["ADMIN"] },
-  { href: "/dashboard/profile", label: "Profil", icon: UserRound, group: "Compte" },
+/** Order set by the product brief. Consecutive arrays are separated by a gap. */
+export const NAV_GROUPS: NavItem[][] = [
+  [{ href: "/dashboard", label: "Vue d'ensemble", icon: House, exact: true }],
+  [
+    { href: "/dashboard/clients", label: "Clients", icon: Users },
+    { href: "/dashboard/transactions", label: "Transactions", icon: ReceiptText },
+    { href: "/dashboard/agents", label: "Agents", icon: ShieldUser, roles: ["ADMIN"] },
+  ],
+  [
+    { href: "/dashboard/express", label: "Express", icon: Zap },
+    { href: "/dashboard/documents", label: "Documents", icon: FileText },
+  ],
+  [{ href: "/dashboard/profile", label: "Profil", icon: UserRound }],
 ];
 
-export function isActive(pathname: string, item: NavItem) {
-  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
+export function navFor(role: UserRole): NavItem[][] {
+  return NAV_GROUPS.map((group) => group.filter((i) => !i.roles || i.roles.includes(role)));
 }
 
-/** Item that owns a path (used by the header breadcrumb). */
-export function sectionFor(pathname: string): NavItem | undefined {
-  return [...NAV_ITEMS].sort((a, b) => b.href.length - a.href.length).find((i) => isActive(pathname, i));
+export function isActive(pathname: string, item: Pick<NavItem, "href" | "exact">) {
+  return item.exact ? pathname === item.href : pathname === item.href || pathname.startsWith(`${item.href}/`);
 }

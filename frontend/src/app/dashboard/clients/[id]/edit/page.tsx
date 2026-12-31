@@ -9,7 +9,6 @@ import { SkeletonRows } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { useClient, useUpdateClient } from "@/hooks/queries";
-import { fullName } from "@/lib/format";
 import type { UpdateClientPayload } from "@/types/api";
 
 export default function EditClientPage({ params }: { params: Promise<{ id: string }> }) {
@@ -24,15 +23,12 @@ export default function EditClientPage({ params }: { params: Promise<{ id: strin
 
   const c = client.data;
   return (
-    <div>
+    <>
       <PageHeader
-        index="02 — Registre · Modification"
-        title={`Modifier ${fullName(c)}`}
-        description="Les champs d'identité (sexe, date de naissance, pièce) sont verrouillés par le backend après la création."
-        crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: fullName(c), href: `/dashboard/clients/${id}` }, { label: "Modifier" }]}
+        title={`Modifier ${c.full_name}`}
+        crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: c.full_name, href: `/dashboard/clients/${id}` }, { label: "Modifier" }]}
       />
       <ClientForm
-        key={c.updated_at}
         mode="edit"
         client={c}
         onCancel={() => router.push(`/dashboard/clients/${id}`)}
@@ -42,6 +38,6 @@ export default function EditClientPage({ params }: { params: Promise<{ id: strin
           router.push(`/dashboard/clients/${id}`);
         }}
       />
-    </div>
+    </>
   );
 }
