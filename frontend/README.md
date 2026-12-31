@@ -3,7 +3,7 @@
 Back-office des agents et administrateurs AKIBA : clients, portefeuilles électroniques,
 dépôts, retraits, journal des opérations, reçus et relevés.
 
-Interface de back-office interne, police Poppins.
+Règles d'interface : [`../design-system/akiba/MASTER.md`](../design-system/akiba/MASTER.md).
 
 Next.js 16 (App Router) · React 19 · TypeScript strict · Tailwind CSS 4 · TanStack Query 5 ·
 React Hook Form + Zod · Motion · Lucide.
@@ -23,7 +23,8 @@ npm run dev                    # http://localhost:3000
 | `npm run build` / `npm start` | build et serveur de production |
 | `npm run lint` | ESLint (config Next.js core-web-vitals + TypeScript) |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | tests unitaires Vitest (montants, relevés, erreurs API, PDF) |
+| `npm test` | tests unitaires Vitest |
+| `npm run test:e2e` | tests Playwright sur une stack démarrée (`AKIBA_URL`, `AKIBA_ADMIN_EMAIL`, `AKIBA_ADMIN_PASSWORD`) |
 
 ## Variables d'environnement
 
@@ -43,15 +44,16 @@ src/
     page.tsx                 redirection vers /login ou /dashboard (application interne, pas de page publique)
     login/                   connexion
     dashboard/               espace protégé (layout + shell)
-      clients/ wallets… transactions/ express/ receipts/ agents/ profile/
+      clients/ transactions/ express/ documents/ agents/ profile/
     api/session/route.ts     login / logout (pose et efface les cookies httpOnly, révoque le refresh)
     api/session/refresh/     renouvellement unique et partagé du jeton d'accès
     api/backend/[...path]/   proxy authentifié vers Django (CSRF, délai, Idempotency-Key)
   proxy.ts                   redirection des routes protégées sans session
   components/                ui/, layout/, clients/, transactions/, documents/…
   hooks/queries.ts           requêtes et mutations TanStack Query
-  lib/                       client API, montants exacts (centimes bigint), CSV, PDF
+  lib/                       client API, montants exacts (centimes bigint), dates, périodes
   types/api.ts               contrat TypeScript calqué sur les serializers
+e2e/                         tests de bout en bout
 docs/API_CONTRACT.md         correspondance écrans ↔ endpoints Django
 ```
 
@@ -63,13 +65,13 @@ docs/API_CONTRACT.md         correspondance écrans ↔ endpoints Django
 * **Rôles** : `ADMIN` voit tout, dont *Agents* ; `AGENT` voit les clients qu'il a enregistrés
   et l'historique complet de leurs wallets. Le backend reste la seule autorité : l'interface
   masque, l'API refuse.
-* **Opérations** : parcours détails → vérification → confirmation explicite → résultat ;
+* **Opérations** : montant → vérification calculée par le serveur → confirmation explicite → résultat ;
   chaque saisie porte une clé `Idempotency-Key` (UUID) conservée en cas d'erreur réseau,
   si bien qu'un renvoi ne crée jamais une seconde transaction.
 * **AKIBA Express** (`Ctrl/⌘ K`) : recherche client, dépôt (`D`), retrait (`R`).
   Les clients récents ne stockent que des identifiants.
-* **AKIBA Documents** : reçu imprimable et PDF ; relevé par période en CSV et PDF, calculé
-  uniquement sur l'historique complet de la période, avec solde d'ouverture et de clôture.
+* **AKIBA Documents** : reçu et relevé par période, calculés et exportés (PDF, CSV) par Django ;
+  l'interface les affiche et les imprime, sans rien recalculer.
 
 ## Backend
 
@@ -91,7 +93,6 @@ partent du serveur Next.js.
 
 ## Docker
 
-```bash
-docker build -t akiba-frontend .
-docker run -p 3000:3000 -e AKIBA_API_URL=http://backend:8000 akiba-frontend
-```
+Toute l'application se lance depuis la racine avec `docker compose up --build`, voir le
+[README principal](../README.md). Le `Dockerfile` a deux cibles : `dev` (rechargement à chaud)
+et `run` (build *standalone*, utilisateur non root).

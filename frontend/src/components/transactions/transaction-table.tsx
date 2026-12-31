@@ -37,8 +37,8 @@ export function TransactionTable({
   dimmed?: boolean;
   href?: (t: Transaction) => string;
 }) {
-  // Without the reference column there is room for the agent much earlier.
-  const agentClass = showReference ? WIDEST : "@max-[680px]:hidden";
+  // Each column left out makes room for the agent earlier.
+  const agentClass = showReference ? WIDEST : showClient ? "@max-[860px]:hidden" : "@max-[680px]:hidden";
   const tableClass = showClient ? "@min-[640px]:block" : "@min-[560px]:block";
   const listClass = showClient ? "@min-[640px]:hidden" : "@min-[560px]:hidden";
   return (

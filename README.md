@@ -4,20 +4,26 @@ Plateforme interne de gestion de portefeuilles électroniques. Les agents AKIBA 
 des clients et effectuent des dépôts et des retraits en espèces sur leurs wallets. Les
 administrateurs supervisent l'ensemble de l'activité et gèrent les comptes des agents.
 
-> Pas d'inscription publique : chaque compte est créé par un administrateur.
+> Application interne : pas de page publique, pas d'inscription. Chaque compte est créé par un
+> administrateur.
+
+![Vue d'ensemble](docs/captures/vue-ensemble.png)
 
 ## Fonctionnalités
 
 | Domaine | Ce qui est livré |
 |---|---|
-| Authentification | JWT (accès 15 min, refresh 24 h avec rotation et liste noire), déconnexion qui révoque le refresh, limitation à 10 tentatives de connexion par minute |
-| Agents (ADMIN) | liste filtrable, création, fiche, activation et désactivation (avec révocation des sessions), activité chiffrée ; aucune suppression |
-| Clients | création avec ouverture automatique du wallet à 0, recherche multi-mots, filtres, pagination, modification limitée (identité et pièce verrouillées) |
-| Wallets | un wallet par client, solde jamais négatif (contrainte SQL), jamais modifiable directement |
-| Transactions | dépôt et retrait atomiques (`select_for_update`), montants en `Decimal`, clé d'idempotence, enregistrements immuables, référence unique `AKB-XXXXXXXXXX` |
-| Historique | recherche, type, client, agent (ADMIN), période, pagination ; client et agent inclus dans chaque ligne |
-| Tableau de bord | totaux, flux du jour, volumes des 14 derniers jours, derniers clients et opérations ; journée comptable Africa/Lomé |
-| Documents | reçu imprimable et PDF, relevé de compte par période (CSV et PDF) avec soldes d'ouverture et de clôture |
+| Authentification | JWT en cookies `httpOnly` (accès 15 min, refresh 24 h avec rotation et liste noire), déconnexion qui révoque la session, tentatives limitées par compte et pour le serveur |
+| Vue d'ensemble | position du jour (ouverture + dépôts − retraits = solde), volumes de 14 jours, dernières opérations, derniers clients ; journée comptable Africa/Lomé |
+| Clients | création avec ouverture automatique du wallet à 0 FCFA, recherche, filtres, modification limitée (identité et pièce verrouillées) |
+| Transactions | dépôt et retrait vérifiés par le serveur avant confirmation, atomiques, idempotents, immuables, référence `AKB-XXXXXXXXXX` |
+| Express | `Ctrl K` pour chercher un client, puis `D` dépôt, `R` retrait, tout au clavier |
+| Documents | reçu et relevé de compte calculés par le serveur, impression, PDF, CSV |
+| Agents (ADMIN) | création, modification, activation, désactivation avec coupure immédiate de l'accès, activité ; aucune suppression |
+
+| Express | Relevé |
+|---|---|
+| ![Express](docs/captures/express.png) | ![Relevé](docs/captures/releve.png) |
 
 ## Architecture
 
@@ -38,22 +44,25 @@ Navigateur ──► Next.js (BFF)  ──►  Django REST API  ──►  Postg
 ```
 backend/
   config/         settings, urls (API, OpenAPI, santé)
-  core/           pagination, permissions, erreurs métier, dates Lomé, outils de test
+  core/           pagination, permissions, erreurs métier, montants, dates Lomé, outils de test
   users/          modèle User (UUID, email, rôle ADMIN/AGENT), auth, gestion des agents
   clients/        modèle Client, sélecteur de périmètre, services création/mise à jour
   wallets/        modèle Wallet (lecture seule par l'API)
   transactions/   modèle Transaction immuable, service perform_operation
   dashboard/      agrégats (7 requêtes SQL quel que soit le volume)
 frontend/         Next.js 16, voir frontend/README.md
+design-system/    couleurs, typographie et règles d'interface (akiba/MASTER.md)
+docs/             AUDIT.md, PRODUCTION.md, captures
+.claude/skills/   skill UI/UX Pro Max, utilisé par Claude Code
 ```
 
 ## Stack
 
 * **Backend** : Python 3.12, Django 6.0, Django REST Framework 3.18, SimpleJWT,
-  drf-spectacular (OpenAPI 3), django-cors-headers, psycopg 3, gunicorn, WhiteNoise.
+  drf-spectacular (OpenAPI 3), ReportLab (PDF), psycopg 3, gunicorn, WhiteNoise.
 * **Base de données** : PostgreSQL 16.
 * **Frontend** : Next.js 16 (App Router), React 19, TypeScript strict, Tailwind CSS 4,
-  TanStack Query 5, React Hook Form + Zod, Vitest.
+  TanStack Query 5, React Hook Form + Zod, Vitest, Playwright.
 * **Infrastructure** : Docker, Docker Compose.
 
 ## Démarrage avec Docker
@@ -61,42 +70,35 @@ frontend/         Next.js 16, voir frontend/README.md
 Prérequis : Docker Engine 24+ et Docker Compose v2.24+.
 
 ```bash
-cp backend/.env.example backend/.env
+cp .env.example .env
 ```
 
-Renseignez au minimum `AKIBA_ADMIN_EMAIL` et `AKIBA_ADMIN_PASSWORD` dans `backend/.env`
-pour que le premier administrateur soit créé au démarrage, puis :
+Choisissez `AKIBA_ADMIN_EMAIL` et `AKIBA_ADMIN_PASSWORD` (10 caractères au moins) dans `.env` :
+ce compte administrateur est créé au premier démarrage. Puis :
 
 ```bash
 docker compose up --build
 ```
 
+Ouvrez **http://localhost:3000** et connectez-vous.
+
 | Service | Adresse | Rôle |
 |---|---|---|
-| frontend | http://localhost:3000 | application (seule adresse à ouvrir dans le navigateur) |
+| frontend | http://localhost:3000 | application, seule adresse nécessaire |
 | backend | http://localhost:8000/api/docs/ | documentation Swagger, API, admin Django |
 | db | localhost:5432 | PostgreSQL (volume `akiba_postgres_data`) |
 
-En développement, le code de `backend/` et `frontend/` est monté dans les conteneurs :
-Django (`runserver`) et Next.js (`next dev`) se rechargent à chaque modification.
-Le frontend joint Django par le nom interne `http://backend:8000` ; ce nom n'est jamais
-envoyé au navigateur.
+* Les services démarrent dans l'ordre (base, backend, frontend), chacun attendant que le
+  précédent soit en bonne santé. Les migrations s'appliquent toutes seules.
+* Le code est monté dans les conteneurs : toute modification est prise en compte sans
+  redémarrage. Si ce n'est pas le cas sous Windows, mettez `AKIBA_WATCH_POLL_MS=1000` dans `.env`.
+* Après l'ajout d'un paquet npm : `docker compose up --build --renew-anon-volumes`.
+  La base n'est pas concernée.
+* Ports déjà pris : `FRONTEND_PUBLISHED_PORT`, `BACKEND_PUBLISHED_PORT`, `POSTGRES_PUBLISHED_PORT`.
+* `docker compose down` arrête tout et garde les données. N'ajoutez jamais `-v` : cette option
+  détruit la base.
 
-Ports déjà occupés : `POSTGRES_PUBLISHED_PORT`, `BACKEND_PUBLISHED_PORT` et
-`FRONTEND_PUBLISHED_PORT` changent les ports publiés (ex. `POSTGRES_PUBLISHED_PORT=55432`).
-
-### Configuration de production
-
-```bash
-export DJANGO_SECRET_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(50))')"
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
-```
-
-Ce mode lance gunicorn (`DEBUG=False`, fichiers statiques collectés et servis par WhiteNoise),
-le build Next.js *standalone*, sans montage de sources, et ne publie que le port du frontend.
-Placez un reverse proxy TLS (Caddy, Nginx, Traefik) devant le port 3000, puis passez
-`DJANGO_SECURE_SSL_REDIRECT=True`. La même variable `DJANGO_SECRET_KEY` est requise pour
-toute commande sur cette configuration (`down`, `logs`…).
+Production : configuration séparée, voir **[docs/PRODUCTION.md](docs/PRODUCTION.md)**.
 
 ## Installation sans Docker
 
@@ -121,23 +123,23 @@ npm run dev                       # http://localhost:3000
 
 ## Variables d'environnement
 
-Backend (`backend/.env`, modèle : `backend/.env.example`) :
+Avec Docker, un seul fichier : `.env` à la racine (modèle : `.env.example`). Sans Docker,
+`backend/.env` et `frontend/.env.local`.
 
 | Variable | Défaut | Rôle |
 |---|---|---|
+| `AKIBA_ADMIN_EMAIL` / `PASSWORD` / `FIRST_NAME` / `LAST_NAME` | vide | premier administrateur, créé s'il n'existe pas |
+| `POSTGRES_DB` / `USER` / `PASSWORD` | `akiba` | base de données |
+| `DJANGO_SECRET_KEY` | clé de dev | **obligatoire** en production |
 | `DJANGO_DEBUG` | `True` | `False` en production |
-| `DJANGO_SECRET_KEY` | clé de dev | **obligatoire** dès que `DEBUG=False` |
-| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1` | ajouter `backend` sous Docker et le domaine public |
-| `DJANGO_CSRF_TRUSTED_ORIGINS` | `http://localhost:3000,…` | origines de confiance (admin Django) |
-| `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,…` | inutile pour le frontend (appels serveur à serveur) |
-| `DJANGO_SECURE_SSL_REDIRECT` | `True` (si `DEBUG=False`) | redirection HTTPS ; `False` derrière HTTP simple |
-| `POSTGRES_DB` / `USER` / `PASSWORD` / `HOST` / `PORT` | `akiba` / `akiba` / `akiba` / `localhost` / `5432` | connexion PostgreSQL |
+| `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | hôtes acceptés par Django |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,…` | origines de confiance |
+| `DJANGO_SECURE_SSL_REDIRECT` | `True` si `DEBUG=False` | redirection HTTPS par Django |
 | `JWT_ACCESS_MINUTES` / `JWT_REFRESH_HOURS` | `15` / `24` | durée des jetons |
-| `AKIBA_LOGIN_THROTTLE` | `10/min` | limite de tentatives de connexion |
+| `AKIBA_LOGIN_THROTTLE` / `AKIBA_LOGIN_SERVER_THROTTLE` | `10/min` / `60/min` | tentatives de connexion par compte / au total |
 | `AKIBA_MAX_OPERATION_AMOUNT` | `10000000` | plafond d'une opération (FCFA) |
-| `AKIBA_ADMIN_EMAIL` / `PASSWORD` / `FIRST_NAME` / `LAST_NAME` | vide | premier administrateur, créé au démarrage s'il n'existe pas |
+| `AKIBA_API_URL` (frontend) | `http://backend:8000` sous Docker | adresse de Django, lue par le serveur Next.js seulement |
 
-Frontend : `AKIBA_API_URL` (serveur uniquement), voir [`frontend/README.md`](frontend/README.md).
 Aucun secret n'est exposé au navigateur ni placé dans une variable `NEXT_PUBLIC_*`.
 
 ## Migrations
@@ -175,12 +177,15 @@ schéma OpenAPI brut : `/api/schema/`. Santé : `/api/health/`.
 | POST | `auth/login/` · `auth/refresh/` · `auth/logout/` | public |
 | GET | `auth/me/` | connecté |
 | GET, POST | `users/` | ADMIN |
-| GET | `users/{id}/` · `users/{id}/activity/` | ADMIN |
+| GET, PATCH | `users/{id}/` | ADMIN |
+| GET | `users/{id}/activity/` | ADMIN |
 | POST | `users/{id}/activate/` · `users/{id}/deactivate/` | ADMIN |
 | GET, POST | `clients/` | connecté (périmètre) |
 | GET, PATCH | `clients/{id}/` | connecté (périmètre) |
 | GET | `clients/{id}/wallet/` · `wallets/` · `wallets/{id}/` | connecté (périmètre) |
-| GET | `transactions/` · `transactions/{id}/` | connecté (périmètre) |
+| GET | `clients/{id}/statement/` · `statement/pdf/` · `statement/csv/` | connecté (périmètre) |
+| GET | `transactions/` · `transactions/{id}/` · `transactions/{id}/receipt/` (PDF) | connecté (périmètre) |
+| POST | `transactions/preview/` (n'écrit rien) | connecté (périmètre) |
 | POST | `transactions/deposit/` · `transactions/withdraw/` | connecté (périmètre) |
 | GET | `dashboard/` | connecté (périmètre) |
 
@@ -207,34 +212,61 @@ répond `404`. Le frontend masque seulement ce que l'API refuserait.
 ## Tests
 
 ```bash
-docker compose exec backend python manage.py test     # ou, hors Docker : cd backend && python manage.py test
-cd frontend && npm test && npm run lint && npm run typecheck && npm run build
+docker compose exec backend python manage.py test
 ```
 
-La suite backend (56 tests, PostgreSQL requis) couvre l'authentification, les accès
-ADMIN/AGENT, les clients et l'unicité, l'ouverture automatique du wallet, dépôts, retraits,
-solde insuffisant, idempotence, **concurrence** (retraits parallèles sur le même wallet :
-jamais de solde négatif), immuabilité, historique et tableau de bord (nombre de requêtes
-borné).
+```bash
+cd frontend && npm install && npm run lint && npm run typecheck && npm test && npm run build
+```
+
+**Bout en bout**, dans un vrai navigateur, sur la stack démarrée :
+
+```bash
+npx playwright install chromium
+```
+
+```bash
+AKIBA_ADMIN_EMAIL=admin@akiba.local AKIBA_ADMIN_PASSWORD='…' npm run test:e2e
+```
+
+| Suite | Contenu |
+|---|---|
+| Backend (80 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
+| Frontend (31 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
+| Bout en bout (12 tests) | journée complète d'un guichet (de la création de l'agent au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
+
+Les tests de bout en bout créent de vrais clients et de vraies opérations, impossibles à
+supprimer : ne les lancez jamais sur une base de production.
 
 ## Sécurité
 
-* Mots de passe hachés par Django (PBKDF2), longueur minimale 10 et validateurs activés.
-* JWT courts, rotation et liste noire des refresh ; compte désactivé = sessions révoquées et
-  refresh refusé.
-* Cookies `httpOnly`, `SameSite=Lax`, `Secure` en production ; contrôle `Origin` /
-  `Sec-Fetch-Site` sur les mutations du BFF.
+* Mots de passe hachés par Django (PBKDF2), 10 caractères au moins, validateurs activés.
+* Compte désactivé : sessions révoquées, accès coupé à la requête suivante.
+* Cookies `httpOnly`, `SameSite=Lax`, `Secure` en production ; origine vérifiée sur chaque écriture.
 * Montants en `Decimal` ; contraintes SQL : solde ≥ 0, montant > 0,
   `balance_after = balance_before ± amount`.
-* Transactions immuables (modèle et admin en lecture seule).
-* `DEBUG=False`, clé secrète obligatoire, HSTS, cookies sécurisés et redirection HTTPS en
-  production ; aucun secret dans Git (`.env` ignoré, seuls les `.env.example` sont versionnés).
-
-## Captures d'écran
-
-_À compléter : vue d'ensemble, fiche client, saisie d'une opération, reçu, administration des agents._
+* Transactions immuables, garanti par le modèle **et** par un trigger PostgreSQL.
+* Aucun secret dans Git : `.env` est ignoré, seuls les `.env.example` sont versionnés.
 
 ## Déploiement du frontend sur Vercel
 
 Voir [`frontend/README.md`](frontend/README.md) : *Root Directory* `frontend`, variable
 `AKIBA_API_URL` pointant vers l'URL publique HTTPS du backend.
+
+## Concevoir l'interface avec le skill UI/UX Pro Max
+
+Le skill officiel est versionné dans `.claude/skills/`, Claude Code le détecte à l'ouverture du
+dépôt. Demandez une tâche d'interface, ou appelez-le directement :
+
+```
+/ui-ux-pro-max améliore la fiche client sur téléphone
+```
+
+Sa base se consulte aussi en ligne de commande :
+
+```bash
+python3 .claude/skills/ui-ux-pro-max/scripts/search.py "data table" --domain ux
+```
+
+Les choix propres à AKIBA sont dans [`design-system/akiba/MASTER.md`](design-system/akiba/MASTER.md),
+à lire avant toute modification de l'interface.

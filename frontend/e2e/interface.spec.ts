@@ -117,6 +117,9 @@ test.describe("signed in as ADMIN", () => {
         await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
         expect(extra, `${path} overflows`).toBeLessThanOrEqual(0);
+        await page.waitForLoadState("networkidle");
+        const clipped = await page.locator("main table").evaluateAll((tables) => tables.filter((t) => t.scrollWidth > t.parentElement!.clientWidth + 1).length);
+        expect(clipped, `${path} has a clipped table`).toBe(0);
       }
       const nav = page.getByRole("navigation", { name: /^Navigation/ }).first();
       await expect(nav).toBeVisible();

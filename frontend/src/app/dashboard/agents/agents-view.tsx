@@ -120,7 +120,7 @@ export function AgentsView() {
                     <Th>Email</Th>
                     <Th>Rôle</Th>
                     <Th>Statut</Th>
-                    <Th>Dernière connexion</Th>
+                    <Th className="@max-[800px]:hidden">Dernière connexion</Th>
                     <Th className="@max-[860px]:hidden">Création</Th>
                   </tr>
                 </thead>
@@ -140,7 +140,7 @@ export function AgentsView() {
                       <Td>
                         <StatusBadge active={a.is_active} />
                       </Td>
-                      <Td className="whitespace-nowrap">{a.last_login ? relativeDay(a.last_login) : <span className="text-ink-soft">Jamais</span>}</Td>
+                      <Td className="whitespace-nowrap @max-[800px]:hidden">{a.last_login ? relativeDay(a.last_login) : <span className="text-ink-soft">Jamais</span>}</Td>
                       <Td className="tabular whitespace-nowrap @max-[860px]:hidden">{formatDate(a.created_at)}</Td>
                     </LinkRow>
                   ))}

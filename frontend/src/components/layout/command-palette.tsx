@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { ArrowDownLeft, ArrowUpRight, FileText, Loader2, Search, UserPlus, UserRound, Zap } from "lucide-react";
 
 import { useClients } from "@/hooks/queries";
@@ -33,8 +33,9 @@ const ACTIONS: Item[] = [
 
 /** Ctrl/⌘ + K from anywhere: find a client by name or phone and open them in Express. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (typeof document === "undefined") return null;
-  return createPortal(<AnimatePresence>{open && <PaletteBody onClose={onClose} />}</AnimatePresence>, document.body);
+  if (!open || typeof document === "undefined") return null;
+  // No closing animation: it would keep the focus and swallow the next key (D, R) typed at the counter.
+  return createPortal(<PaletteBody onClose={onClose} />, document.body);
 }
 
 function PaletteBody({ onClose }: { onClose: () => void }) {
@@ -107,7 +108,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="no-print fixed inset-0 z-[85] flex items-start justify-center px-3 pt-[10vh]">
-      <motion.div className="absolute inset-0 bg-ink/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }} onClick={onClose} />
+      <motion.div className="absolute inset-0 bg-ink/50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.12 }} onClick={onClose} />
       <motion.div
         role="dialog"
         aria-modal="true"
@@ -115,7 +116,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         className="relative w-full max-w-[600px] overflow-hidden rounded-overlay bg-paper shadow-overlay"
         initial={{ opacity: 0, y: -8 }}
         animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0 }}
+       
         transition={{ duration: 0.12 }}
         onKeyDown={onKeyDown}
       >
