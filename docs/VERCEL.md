@@ -19,24 +19,24 @@ navigateur ──► service « frontend » (Next.js) ──► service « backe
 
 À faire une seule fois, dans le projet **akiba-fintech**, une fois `vercel.json` présent sur `main`.
 
-### 1. Créer la base
+### 1. Relier la base
 
-*Storage → Create Database → Neon* :
+La base existe déjà : projet **akiba** sur [Neon](https://console.neon.tech), à Francfort comme
+l'application (`fra1` dans `vercel.json`), branche `production`, base `akiba`, PostgreSQL 18.
 
-| Réglage | Valeur |
-|---|---|
-| Région | **Frankfurt**, la même que l'application (`fra1` dans `vercel.json`) |
-| Auth | désactivé, AKIBA gère ses propres comptes |
+Dans la console Neon, ouvrez le projet **akiba**, puis *Connect*, et copiez les deux adresses dans
+Vercel (*Settings → Environment Variables*) :
 
-Puis reliez la base au projet **akiba-fintech** :
+| Variable Vercel | *Connection pooling* dans Neon | Sert à |
+|---|---|---|
+| `DATABASE_URL` | activé, l'adresse contient `-pooler` | l'application |
+| `DATABASE_URL_UNPOOLED` | désactivé | les migrations et les sauvegardes |
 
-| Réglage | Valeur |
-|---|---|
-| Environnements | **Production seulement**, sinon une préversion écrirait dans la vraie base |
-| *Create database branch for deployment* | rien de coché, cela copierait les données des clients |
-| *Connection Name* | vide |
+Cochez **Production seulement** : une préversion écrirait sinon dans la vraie base. Ces adresses
+contiennent le mot de passe de la base, ne les partagez pas.
 
-Neon ajoute lui-même `DATABASE_URL` et `DATABASE_URL_UNPOOLED` au projet.
+Les intégrations Neon de Vercel feraient cette copie automatiquement, mais elles peuvent créer
+pour chaque préversion une copie de la base, donc des données des clients.
 
 ### 2. Saisir les secrets
 
@@ -89,7 +89,7 @@ instants sur la base déjà migrée.
 |---|---|
 | `api_unconfigured` (503) à la connexion | dossier racine encore réglé sur `frontend` |
 | `DJANGO_SECRET_KEY must be set` pendant la construction | variable absente de cet environnement |
-| `DATABASE_URL est absente` | base non reliée au projet, ou reliée avec un *Connection Name* |
+| `DATABASE_URL est absente` | variable absente de l'environnement Production, voir l'étape 1 |
 | `VERCEL_ENV est absente` | variables système non exposées, voir l'étape 2 |
 
 ## Sauvegardes et comptes
