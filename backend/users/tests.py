@@ -119,6 +119,7 @@ class AgentAdministrationTests(APITestCase):
         api = api_as(self.admin)
         weak = api.post("/api/v1/users/", {"email": "a@akiba.test", "first_name": "A", "last_name": "B", "password": "123"}, format="json")
         self.assertEqual(weak.status_code, 400)
+        self.assertIn("password", weak.data)
         dup = api.post("/api/v1/users/", {"email": self.agent.email, "first_name": "A", "last_name": "B", "password": "Solide-Mot-2026"}, format="json")
         self.assertEqual(dup.status_code, 400)
         self.assertIn("email", dup.data)

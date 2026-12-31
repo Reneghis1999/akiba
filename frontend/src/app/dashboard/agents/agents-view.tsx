@@ -14,7 +14,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Segmented } from "@/components/ui/segmented";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
+import { breakable, cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useAgents, useCreateAgent } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
@@ -127,13 +127,13 @@ export function AgentsView() {
                 <tbody>
                   {agents.data.results.map((a) => (
                     <LinkRow key={a.id} href={`/dashboard/agents/${a.id}`}>
-                      <Td className="whitespace-nowrap">
+                      <Td>
                         <Link href={`/dashboard/agents/${a.id}`} className={cellLink}>
                           {a.full_name}
                         </Link>
                         {a.id === me.id && <span className="ml-2 text-ink-soft">vous</span>}
                       </Td>
-                      <Td>{a.email}</Td>
+                      <Td className={breakable}>{a.email}</Td>
                       <Td>
                         <RoleBadge role={a.role} />
                       </Td>

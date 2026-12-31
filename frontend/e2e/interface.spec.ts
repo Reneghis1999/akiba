@@ -51,6 +51,20 @@ test.describe("signed in as ADMIN", () => {
     await expect(page).toHaveURL(/\/new$/);
   });
 
+  test("a password too close to the name is refused under its own field", async ({ page }) => {
+    await page.goto("/dashboard/agents");
+    await page.getByRole("button", { name: "Nouvel agent" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Prénom").fill("Afi");
+    await dialog.getByLabel("Nom", { exact: true }).fill("Agbodjanvi");
+    await dialog.getByLabel("Email").fill("refus@akiba.test");
+    const password = dialog.getByLabel("Mot de passe", { exact: true });
+    await password.fill("agbodjanvi1");
+    await dialog.getByRole("button", { name: "Créer le compte" }).click();
+    await expect(password).toHaveAttribute("aria-invalid", "true");
+    await expect(dialog.getByText("trop semblable")).toBeVisible();
+  });
+
   test("a deactivated agent loses access at once", async ({ page, browser }) => {
     const agent = await createAgent(page, "b");
     const other = await (await browser.newContext({ storageState: undefined })).newPage();

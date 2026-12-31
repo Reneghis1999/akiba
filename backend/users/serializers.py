@@ -1,4 +1,5 @@
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
@@ -75,7 +76,11 @@ class AgentCreateSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         candidate = User(email=attrs["email"], first_name=attrs["first_name"], last_name=attrs["last_name"])
-        validate_password(attrs["password"], user=candidate)
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as error:
+            # Reported on the password itself, so the form shows it under the right field.
+            raise serializers.ValidationError({"password": error.messages}) from error
         return attrs
 
     def create(self, validated_data):

@@ -233,7 +233,7 @@ AKIBA_ADMIN_EMAIL=admin@akiba.local AKIBA_ADMIN_PASSWORD='…' npm run test:e2e
 |---|---|
 | Backend (80 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
 | Frontend (31 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
-| Bout en bout (12 tests) | journée complète d'un guichet (de la création de l'agent au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
+| Bout en bout (13 tests) | journée complète d'un guichet (de la création de l'agent au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
 
 Les tests de bout en bout créent de vrais clients et de vraies opérations, impossibles à
 supprimer : ne les lancez jamais sur une base de production.

@@ -15,7 +15,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Segmented } from "@/components/ui/segmented";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
-import { cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
+import { breakable, cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
 import { useClients } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
 import { useUrlState } from "@/hooks/use-url-state";
@@ -172,7 +172,7 @@ export function ClientsView() {
                         <StatusBadge active={c.is_active} />
                       </Td>
                       {isAdmin && (
-                        <Td className="whitespace-nowrap">
+                        <Td className={breakable}>
                           <AgentLabel agent={c.created_by} />
                         </Td>
                       )}

@@ -48,4 +48,6 @@ export function LinkRow({ href, children, className }: { href: string; children:
   );
 }
 
-export const cellLink = "font-medium text-ink underline-offset-4 hover:underline";
+/** Names and emails may break anywhere rather than push the amounts out of the frame. */
+export const breakable = "[overflow-wrap:anywhere]";
+export const cellLink = "[overflow-wrap:anywhere] font-medium text-ink underline-offset-4 hover:underline";

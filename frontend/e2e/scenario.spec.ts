@@ -5,7 +5,6 @@ import { expect, test } from "@playwright/test";
 import { ADMIN, amount, createAgent, createClient, login, logout } from "./helpers";
 
 test("the whole counter day, from the administrator to the refused withdrawal", async ({ page }) => {
-  test.setTimeout(120_000);
   test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required");
   let agent!: Awaited<ReturnType<typeof createAgent>>;
   let client!: Awaited<ReturnType<typeof createClient>>;
@@ -101,6 +100,8 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
 
   await test.step("Express finds the client and refuses a withdrawal above the balance", async () => {
     await page.goto("/dashboard");
+    // The page listens to the keyboard once React has taken over, which the figures prove.
+    await expect(page.getByRole("region", { name: "Position du jour" })).toContainText(amount(75_000));
     await page.keyboard.press("Control+k");
     await page.getByRole("combobox", { name: "Nom ou téléphone du client" }).fill(client.phone.slice(4));
     await page.getByRole("option", { name: new RegExp(client.name) }).click();

@@ -75,8 +75,8 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
                     <Td className="tabular h-9 pl-0 whitespace-nowrap">
                       {formatDate(t.created_at)} <span className="text-ink-soft">{formatTime(t.created_at)}</span>
                     </Td>
-                    <Td className="h-9 font-mono text-[13px]">{t.reference}</Td>
-                    <Td className="h-9">{t.performed_by.full_name}</Td>
+                    <Td className="h-9 font-mono text-[13px] whitespace-nowrap">{t.reference}</Td>
+                    <Td className="h-9 [overflow-wrap:anywhere]">{t.performed_by.full_name}</Td>
                     <Td right className="h-9 whitespace-nowrap">
                       {t.transaction_type === "DEPOSIT" ? formatAmount(t.amount, bare) : ""}
                     </Td>

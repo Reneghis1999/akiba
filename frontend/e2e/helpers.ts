@@ -8,8 +8,8 @@ export const ADMIN = {
 /** Ignored by Git, like everything in test-results. */
 export const ADMIN_SESSION = "test-results/admin-session.json";
 
-/** Unique per run: accounts, clients and transactions are never deleted. */
-export const RUN = Date.now().toString(36);
+/** Unique per call: accounts, clients and transactions are never deleted. */
+const unique = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 export const digits = (n: number) =>
   Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
 
@@ -32,7 +32,8 @@ export async function logout(page: Page) {
 
 /** Creates an AGENT through the interface; the page must be signed in as ADMIN. */
 export async function createAgent(page: Page, suffix = "") {
-  const agent = { first: "Afi", last: `Test${RUN}${suffix}`, email: `agent.${RUN}${suffix}@akiba.test`, password: `Guichet-${RUN}-Lome` };
+  const run = unique();
+  const agent = { first: "Afi", last: `Testdunnomtreslong${run}${suffix}`, email: `agent.${run}${suffix}@akiba.test`, password: `Marche-${digits(8)}-Kpalime` };
   await page.goto("/dashboard/agents");
   await page.getByRole("button", { name: "Nouvel agent" }).click();
   const dialog = page.getByRole("dialog");
@@ -47,14 +48,15 @@ export async function createAgent(page: Page, suffix = "") {
 }
 
 export async function createClient(page: Page, suffix = "") {
-  const client = { first: "Kokou", last: `Essai${RUN}${suffix}`, phone: `+2289${digits(7)}` };
+  const run = unique();
+  const client = { first: "Kokou", last: `Essaidunnomtreslong${run}${suffix}`, phone: `+2289${digits(7)}` };
   await page.goto("/dashboard/clients/new");
   await page.getByLabel("Prénom").fill(client.first);
   await page.getByLabel("Nom", { exact: true }).fill(client.last);
   await page.getByLabel("Genre").selectOption("MALE");
   await page.getByLabel("Date de naissance").fill("1990-05-12");
   await page.getByLabel("Type de pièce").selectOption("NATIONAL_ID");
-  await page.getByLabel("Numéro de pièce").fill(`TG-${RUN}${suffix}-${digits(4)}`);
+  await page.getByLabel("Numéro de pièce").fill(`TG-${run}${suffix}-${digits(4)}`);
   await page.getByLabel("Téléphone").fill(client.phone);
   await page.getByLabel("Adresse").fill("Lomé, Bè");
   await page.getByRole("button", { name: "Créer le client" }).click();

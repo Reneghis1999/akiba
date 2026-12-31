@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { SignedAmount } from "@/components/ui/amount";
 import { TypeMark } from "@/components/ui/badge";
-import { cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
+import { breakable, cellLink, LinkRow, Table, Td, Th } from "@/components/ui/table";
 import { cn } from "@/lib/cn";
 import { formatDate, formatTime, TYPE_LABEL } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
@@ -38,7 +38,7 @@ export function TransactionTable({
   href?: (t: Transaction) => string;
 }) {
   // Each column left out makes room for the agent earlier.
-  const agentClass = showReference ? WIDEST : showClient ? "@max-[860px]:hidden" : "@max-[680px]:hidden";
+  const agentClass = showReference ? WIDEST : showClient ? "@max-[810px]:hidden" : "@max-[680px]:hidden";
   const tableClass = showClient ? "@min-[640px]:block" : "@min-[560px]:block";
   const listClass = showClient ? "@min-[640px]:hidden" : "@min-[560px]:hidden";
   return (
@@ -77,7 +77,7 @@ export function TransactionTable({
                 <Td>
                   <TypeMark type={t.transaction_type} />
                 </Td>
-                <Td right>
+                <Td right className="whitespace-nowrap">
                   <SignedAmount value={t.amount} type={t.transaction_type} />
                 </Td>
                 {showBalance && (
@@ -86,7 +86,7 @@ export function TransactionTable({
                   </Td>
                 )}
                 {showAgent && (
-                  <Td className={cn("whitespace-nowrap", agentClass)}>
+                  <Td className={cn(breakable, agentClass)}>
                     <AgentLabel agent={t.performed_by} />
                   </Td>
                 )}
