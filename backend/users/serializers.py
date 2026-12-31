@@ -86,9 +86,19 @@ class AgentCreateSerializer(serializers.Serializer):
 
 
 class AgentUpdateSerializer(serializers.ModelSerializer):
+    """Name and login email. The role is fixed at creation; the status has its own endpoints."""
+
+    email = serializers.EmailField(required=False)
+
     class Meta:
         model = User
-        fields = ["first_name", "last_name"]
+        fields = ["first_name", "last_name", "email"]
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exclude(pk=self.instance.pk).exists():
+            raise serializers.ValidationError("Un utilisateur utilise déjà cet email.")
+        return value
 
     def to_representation(self, instance):
         return UserSerializer(instance).data

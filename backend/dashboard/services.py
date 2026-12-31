@@ -85,8 +85,11 @@ def dashboard_for(user: User) -> dict:
     totals = _flows(transactions)
     day = _flows(transactions, today)
 
+    # What the wallets held at midnight: today's movements taken back from the current balance.
+    opening_balance = wallet_stats["balance"] - day["deposits"] + day["withdrawals"]
+
     recent_clients = clients.select_related("created_by", "wallet").order_by("-created_at")[:5]
-    recent_transactions = transactions.select_related("wallet__client", "performed_by").order_by("-created_at")[:6]
+    recent_transactions = transactions.select_related("wallet__client", "performed_by").order_by("-created_at")[:8]
 
     return {
         "scope": "global" if user.is_admin else "agent",
@@ -99,6 +102,7 @@ def dashboard_for(user: User) -> dict:
         "total_transactions": totals["count"],
         "total_deposits": _money(totals["deposits"]),
         "total_withdrawals": _money(totals["withdrawals"]),
+        "today_opening_balance": _money(opening_balance),
         "today_deposits": _money(day["deposits"]),
         "today_withdrawals": _money(day["withdrawals"]),
         "today_deposits_count": day["deposits_count"],

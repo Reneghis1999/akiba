@@ -34,5 +34,5 @@ urlpatterns = [
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]
 
-admin.site.site_header = "AKIBA — administration technique"
+admin.site.site_header = "AKIBA, administration technique"
 admin.site.site_title = "AKIBA"

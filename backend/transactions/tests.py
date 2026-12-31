@@ -4,7 +4,8 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
-from django.db import connection
+from django.db import DatabaseError, connection
+from django.db.transaction import atomic
 from django.test import TransactionTestCase
 from rest_framework.test import APITestCase
 
@@ -125,6 +126,56 @@ class OperationTests(APITestCase):
         self.assertEqual(self.balance(), Decimal("0"))
 
 
+class PreviewTests(APITestCase):
+    def setUp(self):
+        self.agent = make_user()
+        self.holder = make_client(self.agent, balance=Decimal("75000"))
+        self.api = api_as(self.agent)
+
+    def preview(self, kind, amount, api=None):
+        body = {"client_id": str(self.holder.pk), "transaction_type": kind, "amount": amount}
+        return (api or self.api).post("/api/v1/transactions/preview/", body, format="json")
+
+    def test_returns_server_figures_and_writes_nothing(self):
+        before = Transaction.objects.count()
+        res = self.preview("WITHDRAWAL", "25000")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual((res.data["balance_before"], res.data["balance_after"]), ("75000.00", "50000.00"))
+        self.assertEqual(self.preview("DEPOSIT", "0.50").data["balance_after"], "75000.50")
+        self.assertEqual(Transaction.objects.count(), before)
+        self.holder.wallet.refresh_from_db()
+        self.assertEqual(self.holder.wallet.balance, Decimal("75000.00"))
+
+    def test_applies_the_same_rules_as_the_operation(self):
+        res = self.preview("WITHDRAWAL", "75000.01")
+        self.assertEqual((res.status_code, res.data["code"]), (400, "insufficient_funds"))
+        self.assertEqual(res.data["detail"], "Solde insuffisant : 75\u00a0000\u00a0FCFA disponibles.")
+        self.assertEqual(self.preview("DEPOSIT", "10000001").data["code"], "amount_above_limit")
+        self.assertEqual(self.preview("TRANSFER", "10").status_code, 400)
+        self.assertEqual(self.preview("DEPOSIT", "10", api_as(make_user())).status_code, 404)
+        self.holder.is_active = False
+        self.holder.save()
+        self.assertEqual(self.preview("DEPOSIT", "10").data["code"], "client_inactive")
+
+
+class DatabaseGuaranteeTests(APITestCase):
+    """What PostgreSQL refuses even when Django is bypassed."""
+
+    def setUp(self):
+        self.record = perform_operation(
+            actor=(agent := make_user()), client_id=make_client(agent).pk, transaction_type="DEPOSIT", amount=Decimal("500")
+        ).transaction
+
+    def refused(self, sql):
+        with self.assertRaises(DatabaseError), atomic(), connection.cursor() as cursor:
+            cursor.execute(sql, [str(self.record.pk)])
+
+    def test_raw_sql_cannot_rewrite_or_delete_history(self):
+        self.refused("UPDATE transactions_transaction SET amount = 1, balance_after = 1 WHERE id = %s")
+        self.refused("DELETE FROM transactions_transaction WHERE id = %s")
+        self.assertEqual(Transaction.objects.get(pk=self.record.pk).amount, Decimal("500.00"))
+
+
 class HistoryTests(APITestCase):
     def setUp(self):
         self.admin = make_user(role=Role.ADMIN)
@@ -149,6 +200,15 @@ class HistoryTests(APITestCase):
         self.assertEqual(api.get("/api/v1/transactions/?search=kodjo").data["count"], 2)
         ref = Transaction.objects.filter(wallet__client=self.c2).first().reference
         self.assertEqual(api.get(f"/api/v1/transactions/?search={ref.lower()}").data["count"], 1)
+
+    def test_search_by_full_name_and_spaced_phone(self):
+        holder = make_client(self.agent, balance=Decimal("10"), first_name="Yawa", last_name="Tchalla", phone_number="+22890111213")
+        for text in ("Yawa Tchalla", "tchalla yawa", "90 11 12 13", "+228 90-11-12-13"):
+            res = self.api_search(text)
+            self.assertEqual([t["client"]["id"] for t in res.data["results"]], [str(holder.pk)], text)
+
+    def api_search(self, text):
+        return api_as(self.agent).get("/api/v1/transactions/", {"search": text})
 
     def test_agent_cannot_filter_by_other_agent(self):
         res = api_as(self.agent).get(f"/api/v1/transactions/?performed_by={self.other.pk}")

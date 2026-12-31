@@ -1,30 +1,27 @@
-from datetime import date
-from uuid import UUID
-
-from django.db.models import Q
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from core.dates import day_bounds
+from core.params import date_param, search_filter, uuid_param
+from documents.http import pdf_response
+from documents.pdf import receipt_pdf
 
 from .models import Transaction, TransactionType
-from .serializers import OperationSerializer, TransactionSerializer
-from .services import perform_operation
+from .serializers import (
+    OperationPreviewSerializer,
+    OperationSerializer,
+    PreviewRequestSerializer,
+    TransactionSerializer,
+)
+from .services import perform_operation, preview_operation
 
 IDEMPOTENCY_HEADER = OpenApiParameter(
     "Idempotency-Key", str, location=OpenApiParameter.HEADER, required=False,
     description="UUID unique par opération. Rejouer la même clé renvoie la transaction déjà créée.",
 )
-
-
-def _parse_date(value: str, name: str) -> date:
-    try:
-        return date.fromisoformat(value)
-    except ValueError:
-        raise ValidationError({name: ["Date attendue au format AAAA-MM-JJ."]})
 
 
 @extend_schema_view(
@@ -56,28 +53,43 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
             return qs
         params = self.request.query_params
         if search := params.get("search", "").strip():
-            qs = qs.filter(
-                Q(reference__icontains=search) | Q(wallet__client__first_name__icontains=search)
-                | Q(wallet__client__last_name__icontains=search) | Q(wallet__client__phone_number__icontains=search)
-            )
+            qs = qs.filter(search_filter(
+                search,
+                fields=["reference", "wallet__client__first_name", "wallet__client__last_name"],
+                phone="wallet__client__phone_number",
+            ))
         if (kind := params.get("type")) in TransactionType.values:
             qs = qs.filter(transaction_type=kind)
         if client := params.get("client"):
-            qs = qs.filter(wallet__client_id=self._uuid(client, "client"))
+            qs = qs.filter(wallet__client_id=uuid_param(client, "client"))
         if (agent := params.get("performed_by")) and user.is_admin:
-            qs = qs.filter(performed_by_id=self._uuid(agent, "performed_by"))
+            qs = qs.filter(performed_by_id=uuid_param(agent, "performed_by"))
         if after := params.get("created_after"):
-            qs = qs.filter(created_at__gte=day_bounds(_parse_date(after, "created_after"))[0])
+            qs = qs.filter(created_at__gte=day_bounds(date_param(after, "created_after"))[0])
         if before := params.get("created_before"):
-            qs = qs.filter(created_at__lt=day_bounds(_parse_date(before, "created_before"))[1])
+            qs = qs.filter(created_at__lt=day_bounds(date_param(before, "created_before"))[1])
         return qs.order_by("-created_at")
 
-    @staticmethod
-    def _uuid(value: str, name: str) -> UUID:
-        try:
-            return UUID(value)
-        except ValueError:
-            raise ValidationError({name: ["Identifiant invalide."]})
+    @extend_schema(
+        summary="Aperçu d'une opération avant confirmation",
+        description="Applique les mêmes contrôles que l'opération réelle et renvoie le solde avant et après. N'enregistre rien.",
+        request=PreviewRequestSerializer,
+        responses=OperationPreviewSerializer,
+    )
+    @action(detail=False, methods=["post"])
+    def preview(self, request):
+        serializer = PreviewRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(OperationPreviewSerializer(preview_operation(actor=request.user, **serializer.validated_data)).data)
+
+    @extend_schema(
+        summary="Reçu PDF d'une transaction enregistrée",
+        responses={(200, "application/pdf"): OpenApiTypes.BINARY},
+    )
+    @action(detail=True, methods=["get"])
+    def receipt(self, request, pk=None):
+        record = self.get_object()
+        return pdf_response(receipt_pdf(record), f"recu-{record.reference}.pdf")
 
     def _operate(self, request, transaction_type: str):
         serializer = OperationSerializer(data=request.data)
@@ -88,7 +100,7 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
             client_id=serializer.validated_data["client_id"],
             amount=serializer.validated_data["amount"],
             transaction_type=transaction_type,
-            idempotency_key=self._uuid(key, "Idempotency-Key") if key else None,
+            idempotency_key=uuid_param(key, "Idempotency-Key") if key else None,
         )
         response = Response(
             TransactionSerializer(result.transaction).data,

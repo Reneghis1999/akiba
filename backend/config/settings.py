@@ -9,6 +9,7 @@ refuses to start with an insecure secret key.
 from datetime import timedelta
 from pathlib import Path
 import os
+import sys
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -79,6 +80,7 @@ INSTALLED_APPS = [
     "wallets",
     "transactions",
     "dashboard",
+    "documents",
 ]
 
 AUTH_USER_MODEL = "users.User"
@@ -141,6 +143,20 @@ DATABASES = {
 
 
 # ============================================================
+# CACHE
+# ============================================================
+# Holds the login attempt counters. Stored in PostgreSQL so that every gunicorn
+# worker sees the same count (the table is created by a users migration).
+
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "akiba_cache",
+    }
+}
+
+
+# ============================================================
 # DJANGO REST FRAMEWORK
 # ============================================================
 
@@ -159,6 +175,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [],
     "DEFAULT_THROTTLE_RATES": {
         "login": os.getenv("AKIBA_LOGIN_THROTTLE", "10/min"),
+        "login_server": os.getenv("AKIBA_LOGIN_SERVER_THROTTLE", "60/min"),
     },
     "COERCE_DECIMAL_TO_STRING": True,
 }
@@ -198,6 +215,11 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
+
+
+if "test" in sys.argv:
+    # Hashing dominates the suite's run time and is not what it checks.
+    PASSWORD_HASHERS = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
 
 # ============================================================
@@ -257,6 +279,16 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "SCHEMA_PATH_PREFIX": r"/api/v1",
+    "POSTPROCESSING_HOOKS": [
+        "drf_spectacular.hooks.postprocess_schema_enums",
+        "core.schema.add_errors_and_permissions",
+    ],
+    "ENUM_NAME_OVERRIDES": {
+        "RoleEnum": "users.models.Role",
+        "TransactionTypeEnum": "transactions.models.TransactionType",
+        "GenderEnum": "clients.models.Gender",
+        "IdentityDocumentTypeEnum": "clients.models.IdentityDocumentType",
+    },
 }
 
 

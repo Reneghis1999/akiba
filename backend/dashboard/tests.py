@@ -1,5 +1,8 @@
+from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
+from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from core.testing import api_as, make_client, make_user
@@ -39,6 +42,20 @@ class DashboardTests(APITestCase):
         self.assertEqual(data["total_balance"], "750.00")
         self.assertEqual(data["today_deposits"], "1000.00")
         self.assertEqual(data["total_transactions"], 2)
+
+    def test_day_opens_with_the_balance_of_the_previous_evening(self):
+        agent = make_user()
+        holder = make_client(agent)
+        yesterday = timezone.now() - timedelta(days=1)
+        with mock.patch("django.utils.timezone.now", return_value=yesterday):
+            perform_operation(actor=agent, client_id=holder.pk, transaction_type="DEPOSIT", amount=Decimal("40000"))
+        perform_operation(actor=agent, client_id=holder.pk, transaction_type="DEPOSIT", amount=Decimal("5000"))
+        perform_operation(actor=agent, client_id=holder.pk, transaction_type="WITHDRAWAL", amount=Decimal("1500"))
+        data = api_as(agent).get("/api/v1/dashboard/").data
+        self.assertEqual(
+            [data[k] for k in ("today_opening_balance", "today_deposits", "today_withdrawals", "total_balance")],
+            ["40000.00", "5000.00", "1500.00", "43500.00"],
+        )
 
     def test_query_count_is_bounded(self):
         api = api_as(self.admin)

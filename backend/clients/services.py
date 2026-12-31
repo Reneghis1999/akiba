@@ -32,7 +32,8 @@ def update_client(*, client: Client, **changes) -> Client:
         setattr(client, field, value)
     try:
         with transaction.atomic():
-            client.save()
+            # Only the changed columns: two operators editing different fields do not overwrite each other.
+            client.save(update_fields=[*changes, "updated_at"])
     except IntegrityError:
         raise DUPLICATE
     return client

@@ -67,6 +67,11 @@ class ClientTests(APITestCase):
         api.patch(f"/api/v1/clients/{target.pk}/", {"is_active": False}, format="json")
         self.assertEqual(api.get("/api/v1/clients/?is_active=false").data["count"], 1)
 
+    def test_malformed_agent_filter_is_a_400(self):
+        res = api_as(make_user(Role.ADMIN)).get("/api/v1/clients/", {"created_by": "foo"})
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("created_by", res.data)
+
     def test_update_contact_details(self):
         client = make_client(self.agent)
         res = api_as(self.agent).patch(f"/api/v1/clients/{client.pk}/", {"address": "Kara", "email": None}, format="json")

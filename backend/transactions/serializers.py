@@ -5,7 +5,7 @@ from rest_framework import serializers
 from clients.serializers import ClientSummarySerializer
 from users.serializers import UserSummarySerializer
 
-from .models import Transaction
+from .models import Transaction, TransactionType
 
 
 class TransactionSerializer(serializers.ModelSerializer):
@@ -35,3 +35,17 @@ class OperationSerializer(serializers.Serializer):
             "max_digits": "Montant trop élevé.",
         },
     )
+
+
+class PreviewRequestSerializer(OperationSerializer):
+    transaction_type = serializers.ChoiceField(choices=TransactionType.choices)
+
+
+class OperationPreviewSerializer(serializers.Serializer):
+    """Figures of the confirmation screen. Nothing has been recorded."""
+
+    client = ClientSummarySerializer(read_only=True)
+    transaction_type = serializers.ChoiceField(choices=TransactionType.choices, read_only=True)
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    balance_before = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    balance_after = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)

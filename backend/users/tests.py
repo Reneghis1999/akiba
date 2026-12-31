@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from core.testing import PASSWORD, api_as, make_client, make_user
@@ -72,6 +73,24 @@ class AuthTests(APITestCase):
         self.assertEqual(res.status_code, 401)
 
 
+class LoginThrottleTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+
+    def attempt(self, email, password="wrong"):
+        return self.client.post("/api/v1/auth/login/", {"email": email, "password": password}, format="json").status_code
+
+    def test_limit_is_per_account_not_shared_by_the_staff(self):
+        target, colleague = make_user(), make_user()
+        self.assertEqual([self.attempt(target.email) for _ in range(11)], [401] * 10 + [429])
+        self.assertEqual(self.attempt(target.email.upper()), 429)
+        self.assertEqual(self.attempt(colleague.email, PASSWORD), 200)
+
+    def test_wide_limit_stops_password_spraying(self):
+        codes = [self.attempt(f"unknown{i}@akiba.test") for i in range(61)]
+        self.assertEqual((codes[59], codes[60]), (401, 429))
+
+
 class AgentAdministrationTests(APITestCase):
     def setUp(self):
         self.admin = make_user(role=Role.ADMIN)
@@ -103,6 +122,14 @@ class AgentAdministrationTests(APITestCase):
         dup = api.post("/api/v1/users/", {"email": self.agent.email, "first_name": "A", "last_name": "B", "password": "Solide-Mot-2026"}, format="json")
         self.assertEqual(dup.status_code, 400)
         self.assertIn("email", dup.data)
+
+    def test_admin_edits_name_and_email_but_not_role(self):
+        agent, other = make_user(), make_user()
+        url = f"/api/v1/users/{agent.pk}/"
+        res = api_as(self.admin).patch(url, {"first_name": "Edem", "email": "Edem@Akiba.TG", "role": "ADMIN"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual((res.data["first_name"], res.data["email"], res.data["role"]), ("Edem", "edem@akiba.tg", "AGENT"))
+        self.assertIn("email", api_as(self.admin).patch(url, {"email": other.email.upper()}, format="json").data)
 
     def test_deactivate_and_reactivate(self):
         api = api_as(self.admin)

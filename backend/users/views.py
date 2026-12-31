@@ -1,17 +1,16 @@
 from django.db.models import Q
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from core.permissions import IsAdmin
+from dashboard.serializers import AgentActivitySerializer
 
 from . import services
 from .models import User
@@ -23,13 +22,13 @@ from .serializers import (
     RefreshSerializer,
     UserSerializer,
 )
+from .throttling import LoginAccountThrottle, LoginServerThrottle
 
 
 @extend_schema(tags=["Authentification"], summary="Connexion (email + mot de passe)")
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
-    throttle_classes = [ScopedRateThrottle]
-    throttle_scope = "login"
+    throttle_classes = [LoginAccountThrottle, LoginServerThrottle]
 
 
 @extend_schema(tags=["Authentification"], summary="Renouveler le jeton d'accès")
@@ -73,7 +72,7 @@ class MeView(generics.RetrieveAPIView):
     ),
     retrieve=extend_schema(summary="Détail d'un utilisateur"),
     create=extend_schema(summary="Créer un agent", request=AgentCreateSerializer, responses={201: UserSerializer}),
-    partial_update=extend_schema(summary="Modifier nom et prénom", request=AgentUpdateSerializer, responses=UserSerializer),
+    partial_update=extend_schema(summary="Modifier nom, prénom et email", request=AgentUpdateSerializer, responses=UserSerializer),
 )
 @extend_schema(tags=["Agents (ADMIN)"])
 class UserViewSet(
@@ -121,7 +120,7 @@ class UserViewSet(
         user = services.set_active(user=self.get_object(), active=False, actor=request.user)
         return Response(UserSerializer(user).data)
 
-    @extend_schema(summary="Activité d'un utilisateur", responses=OpenApiTypes.OBJECT)
+    @extend_schema(summary="Activité d'un utilisateur", responses=AgentActivitySerializer)
     @action(detail=True, methods=["get"])
     def activity(self, request, pk=None):
         from dashboard.services import agent_activity

@@ -1,9 +1,10 @@
 from django.db import connection
-from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from .serializers import HealthSerializer
 
 
 class HealthView(APIView):
@@ -12,7 +13,7 @@ class HealthView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    @extend_schema(tags=["Système"], summary="État du service", responses=OpenApiTypes.OBJECT)
+    @extend_schema(tags=["Système"], summary="État du service", responses={200: HealthSerializer, 503: HealthSerializer})
     def get(self, request):
         try:
             with connection.cursor() as cursor:

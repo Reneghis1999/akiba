@@ -1,6 +1,7 @@
-from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import mixins, viewsets
+
+from core.params import search_filter
 
 from .models import Wallet
 from .serializers import WalletSerializer
@@ -32,9 +33,8 @@ class WalletViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.G
             qs = qs.filter(client__created_by=user)
         params = self.request.query_params
         if search := params.get("search", "").strip():
-            qs = qs.filter(
-                Q(client__first_name__icontains=search) | Q(client__last_name__icontains=search)
-                | Q(client__phone_number__icontains=search)
-            )
+            qs = qs.filter(search_filter(
+                search, fields=["client__first_name", "client__last_name"], phone="client__phone_number"
+            ))
         ordering = params.get("ordering", "-updated_at")
         return qs.order_by(ordering if ordering in ORDERINGS else "-updated_at")

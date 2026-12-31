@@ -34,3 +34,10 @@ class WalletTests(APITestCase):
         wallet_url = f"/api/v1/wallets/{mine.wallet.pk}/"
         self.assertEqual(api.patch(wallet_url, {"balance": "999999"}, format="json").status_code, 405)
         self.assertEqual(api.post("/api/v1/wallets/", {"balance": "1"}, format="json").status_code, 405)
+
+    def test_search_by_full_name(self):
+        agent = make_user()
+        wallet = make_client(agent, first_name="Yawa", last_name="Tchalla").wallet
+        make_client(agent, first_name="Yawa", last_name="Lawson")
+        res = api_as(agent).get("/api/v1/wallets/", {"search": "yawa tchalla"})
+        self.assertEqual([w["id"] for w in res.data["results"]], [str(wallet.pk)])
