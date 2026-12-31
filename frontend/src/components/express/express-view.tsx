@@ -45,7 +45,7 @@ function Workspace({ client, operation, onOperation, onLeave }: { client: Client
   const history = useTransactions({ client: client.id, page: 1, page_size: 5 });
 
   return (
-    <div>
+    <div className="@container">
       <button type="button" onClick={onLeave} className={cn(textLink, "mb-3 inline-flex h-11 items-center gap-1 lg:hidden")}>
         <ArrowLeft className="size-4" aria-hidden /> Changer de client
       </button>
@@ -63,7 +63,7 @@ function Workspace({ client, operation, onOperation, onLeave }: { client: Client
             </Link>
           </p>
         </div>
-        <div className="sm:text-right">
+        <div className="@min-[560px]:text-right">
           <p className="text-[13px] text-ink-soft">Solde du wallet</p>
           {wallet.data ? <Figure value={wallet.data.balance} className="text-[32px] leading-tight md:text-[44px]" /> : wallet.isError ? <p className="text-danger">Solde indisponible</p> : <Skeleton className="mt-1 h-10 w-48" />}
         </div>

@@ -1,9 +1,14 @@
-# AKIBA — local stack: PostgreSQL + Django API + Next.js.
-#   docker compose up --build                     development (hot reload)
-#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
-#                                                 production-like (gunicorn, Next standalone)
-# The browser only talks to the frontend (http://localhost:3000). The frontend server reaches
-# Django on the internal network as http://backend:8000; that name is never sent to the browser.
+# AKIBA in development: PostgreSQL + Django API + Next.js, with hot reload.
+#
+#   cp .env.example .env          then choose the administrator's email and password
+#   docker compose up --build     and open http://localhost:3000
+#
+# Two addresses for the API, never to be mixed up:
+#   - http://backend:8000    private network, used by the Next.js server only
+#   - http://localhost:8000  your computer, handy for the API docs (/api/docs/)
+# The browser itself only ever talks to the frontend.
+#
+# Production: see docker-compose.prod.yml and docs/PRODUCTION.md.
 
 services:
   db:
@@ -15,7 +20,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-akiba}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-akiba}
     ports:
-      - "${POSTGRES_PUBLISHED_PORT:-5432}:5432"
+      # Published on this computer only, never on the local network.
+      - "127.0.0.1:${POSTGRES_PUBLISHED_PORT:-5432}:5432"
     volumes:
       - akiba_postgres_data:/var/lib/postgresql/data
     networks: [akiba]
@@ -28,11 +34,13 @@ services:
   backend:
     build:
       context: ./backend
-      dockerfile: Dockerfile
     container_name: akiba-backend
     restart: unless-stopped
     env_file:
       - path: ./backend/.env
+        required: false
+      # The root .env wins over backend/.env.
+      - path: ./.env
         required: false
     environment:
       DJANGO_DEBUG: ${DJANGO_DEBUG:-True}
@@ -49,7 +57,7 @@ services:
     volumes:
       - ./backend:/app
     ports:
-      - "${BACKEND_PUBLISHED_PORT:-8000}:8000"
+      - "127.0.0.1:${BACKEND_PUBLISHED_PORT:-8000}:8000"
     networks: [akiba]
     depends_on:
       db:
@@ -69,7 +77,8 @@ services:
     restart: unless-stopped
     environment:
       AKIBA_API_URL: http://backend:8000
-      WATCHPACK_POLLING: "true"
+      # Set to 1000 in .env if saving a file does not refresh the page (Windows folders).
+      AKIBA_WATCH_POLL_MS: ${AKIBA_WATCH_POLL_MS:-}
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -80,6 +89,12 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/login >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      start_period: 40s
+      retries: 6
 
 networks:
   akiba:

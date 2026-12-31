@@ -5,3 +5,7 @@ node_modules
 coverage
 docs
 tsconfig.tsbuildinfo
+e2e
+playwright.config.ts
+test-results
+playwright-report

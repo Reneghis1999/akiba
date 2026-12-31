@@ -1,0 +1,125 @@
+import { expect, test } from "@playwright/test";
+
+import { ADMIN, ADMIN_SESSION, createAgent, createClient, login } from "./helpers";
+
+test.beforeEach(() => test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required"));
+
+test("a protected page asks to sign in, then opens where it was asked", async ({ page }) => {
+  await page.goto("/dashboard/transactions?type=DEPOSIT");
+  await expect(page).toHaveURL(/\/login\?next=/);
+  await page.getByLabel("Email").fill(ADMIN.email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(ADMIN.password);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/dashboard\/transactions\?type=DEPOSIT$/);
+  await page.goto("/login");
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("the sign-in form explains what is wrong", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByText("Saisissez votre email.")).toBeVisible();
+  await page.getByLabel("Email").fill("personne@akiba.test");
+  const password = page.getByLabel("Mot de passe", { exact: true });
+  await password.fill("mauvais-mot-de-passe");
+  await page.getByRole("button", { name: "Afficher le mot de passe" }).click();
+  await expect(password).toHaveAttribute("type", "text");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Email ou mot de passe incorrect" })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
+});
+
+test.describe("signed in as ADMIN", () => {
+  test.use({ storageState: ADMIN_SESSION });
+
+  test("the client form reports missing fields and a phone already used", async ({ page }) => {
+    const existing = await createClient(page, "a");
+    await page.goto("/dashboard/clients/new");
+    await page.getByRole("button", { name: "Créer le client" }).click();
+    await expect(page.getByText("Choisissez le genre.")).toBeVisible();
+    await expect(page.getByText("L'adresse est obligatoire.")).toBeVisible();
+    await page.getByLabel("Prénom").fill("Doublon");
+    await page.getByLabel("Nom", { exact: true }).fill("Téléphone");
+    await page.getByLabel("Genre").selectOption("FEMALE");
+    await page.getByLabel("Date de naissance").fill("1992-02-02");
+    await page.getByLabel("Type de pièce").selectOption("PASSPORT");
+    await page.getByLabel("Numéro de pièce").fill(`P${Date.now()}`);
+    await page.getByLabel("Téléphone").fill(existing.phone);
+    await page.getByLabel("Adresse").fill("Kara");
+    await page.getByRole("button", { name: "Créer le client" }).click();
+    await expect(page.getByLabel("Téléphone")).toHaveAttribute("aria-invalid", "true");
+    await expect(page).toHaveURL(/\/new$/);
+  });
+
+  test("a deactivated agent loses access at once", async ({ page, browser }) => {
+    const agent = await createAgent(page, "b");
+    const other = await (await browser.newContext({ storageState: undefined })).newPage();
+    await login(other, agent);
+    await page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first().click();
+    await page.getByRole("button", { name: "Désactiver" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Désactiver le compte" }).click();
+    await expect(page.getByRole("button", { name: "Réactiver" })).toBeVisible();
+    await other.goto("/dashboard/clients");
+    await expect(other).toHaveURL(/\/login/);
+    await other.getByLabel("Email").fill(agent.email);
+    await other.getByLabel("Mot de passe", { exact: true }).fill(agent.password);
+    await other.getByRole("button", { name: "Se connecter" }).click();
+    await expect(other.getByRole("alert").first()).toBeVisible();
+    await expect(other).toHaveURL(/\/login/);
+  });
+
+  test("loading, failure and retry are visible", async ({ page }) => {
+    let failing = true;
+    await page.route("**/api/backend/clients?*", async (route) => {
+      if (!failing) return route.continue();
+      await new Promise((r) => setTimeout(r, 400));
+      await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ detail: "Le service est indisponible." }) });
+    });
+    await page.goto("/dashboard/clients");
+    await expect(page.getByRole("status").first()).toBeAttached();
+    const retry = page.getByRole("button", { name: "Réessayer" });
+    await expect(retry).toBeVisible({ timeout: 20_000 });
+    failing = false;
+    await retry.click();
+    await expect(retry).toBeHidden();
+  });
+
+  test("a deposit confirmed again after a network cut is recorded once", async ({ page }) => {
+    const client = await createClient(page, "c");
+    await page.goto(`/dashboard/transactions/new?type=DEPOSIT&client=${client.id}`);
+    await page.getByLabel("Montant du dépôt").fill("5000");
+    await page.keyboard.press("Enter");
+    const confirm = page.getByRole("button", { name: /Confirmer le dépôt/ });
+    await expect(confirm).toBeVisible();
+    await page.waitForTimeout(600);
+    // Django records the first request, but its answer never reaches the browser.
+    let cut = true;
+    await page.route("**/api/backend/transactions/deposit*", async (route) => {
+      if (!cut) return route.continue();
+      cut = false;
+      await route.fetch();
+      await route.abort("connectionreset");
+    });
+    await confirm.click();
+    await expect(page.getByText("il ne sera pas compté deux fois")).toBeVisible();
+    await confirm.click();
+    await expect(page.getByRole("heading", { name: "Dépôt enregistré" })).toBeVisible();
+    await page.getByRole("button", { name: "Voir la fiche client" }).click();
+    await expect(page.getByRole("region", { name: "Wallet" })).toContainText(/5\s000/);
+    await expect(page.getByRole("table", { name: "Opérations" }).getByRole("row")).toHaveCount(2);
+  });
+
+  for (const [label, width] of [["phone", 375], ["tablet", 768], ["small laptop", 1024], ["desktop", 1440]] as const) {
+    test(`every screen fits a ${label} (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 860 });
+        for (const path of ["/dashboard", "/dashboard/clients", "/dashboard/clients/new", "/dashboard/transactions", "/dashboard/transactions/new", "/dashboard/express", "/dashboard/documents", "/dashboard/agents", "/dashboard/profile"]) {
+        await page.goto(path);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        const extra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        expect(extra, `${path} overflows`).toBeLessThanOrEqual(0);
+      }
+      const nav = page.getByRole("navigation", { name: /^Navigation/ }).first();
+      await expect(nav).toBeVisible();
+    });
+  }
+});

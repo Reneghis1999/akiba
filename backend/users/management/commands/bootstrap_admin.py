@@ -28,7 +28,7 @@ class Command(BaseCommand):
         User.objects.create_superuser(
             email=email,
             password=password,
-            first_name=os.getenv("AKIBA_ADMIN_FIRST_NAME", "Admin"),
-            last_name=os.getenv("AKIBA_ADMIN_LAST_NAME", "AKIBA"),
+            first_name=os.getenv("AKIBA_ADMIN_FIRST_NAME") or "Admin",
+            last_name=os.getenv("AKIBA_ADMIN_LAST_NAME") or "AKIBA",
         )
         self.stdout.write(self.style.SUCCESS(f"bootstrap_admin: administrateur {email} créé."))

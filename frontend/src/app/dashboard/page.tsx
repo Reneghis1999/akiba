@@ -72,7 +72,7 @@ export default function DashboardPage() {
       ) : isPending ? (
         <div role="status" aria-label="Chargement de la vue d'ensemble">
           <Skeleton className="h-[130px] w-full" />
-          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
             <Panel title="Dernières opérations" bodyClassName="p-0">
               <SkeletonRows rows={8} />
             </Panel>
@@ -85,7 +85,7 @@ export default function DashboardPage() {
         <>
           <DayEquation data={data} />
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-6">
               <Panel
                 title="Dernières opérations"

@@ -1,17 +1,25 @@
-# Production-like overrides:
-#   DJANGO_SECRET_KEY=… docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
-# Put a TLS reverse proxy (Caddy, Nginx, Traefik) in front of the frontend for a real deployment.
+# AKIBA in production: gunicorn + Next.js standalone, only the frontend is published.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
+#
+# DJANGO_SECRET_KEY and POSTGRES_PASSWORD have no default here: the stack refuses to start
+# without them. An HTTPS reverse proxy must stand in front of the frontend, because session
+# cookies are only sent over HTTPS. Details: docs/PRODUCTION.md.
 
 services:
   db:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini}
     ports: !reset []
 
   backend:
     environment:
       DJANGO_DEBUG: "False"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY doit être défini}
-      # Set to True once a TLS reverse proxy forwards X-Forwarded-Proto.
-      DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-False}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini}
+      # Only the frontend reaches Django, over the private network and in plain HTTP:
+      # HTTPS is enforced by the reverse proxy, in front of the frontend.
+      DJANGO_SECURE_SSL_REDIRECT: "False"
       DJANGO_COLLECTSTATIC: "1"
     command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60", "--access-logfile", "-"]
     volumes: !reset []
@@ -19,8 +27,8 @@ services:
 
   frontend:
     build:
-      context: ./frontend
       target: run
-    environment:
-      AKIBA_API_URL: http://backend:8000
+    ports: !override
+      # The reverse proxy of this server connects here.
+      - "127.0.0.1:${FRONTEND_PUBLISHED_PORT:-3000}:3000"
     volumes: !reset []

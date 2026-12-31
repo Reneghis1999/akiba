@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   output: process.env.NEXT_OUTPUT === "standalone" ? "standalone" : undefined,
+  // Only for folders whose changes are not signalled to the container (Docker on Windows drives).
+  watchOptions: process.env.AKIBA_WATCH_POLL_MS ? { pollIntervalMs: Number(process.env.AKIBA_WATCH_POLL_MS) } : undefined,
   // Addresses of the previous version, kept for bookmarks.
   async redirects() {
     return [

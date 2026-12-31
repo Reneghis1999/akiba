@@ -108,7 +108,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-label="Wallet" className="flex flex-wrap items-end justify-between gap-5 rounded-panel border border-line-strong bg-paper px-4 py-4 md:px-6 md:py-5">
             <div>

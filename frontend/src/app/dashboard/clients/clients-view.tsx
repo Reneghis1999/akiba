@@ -99,7 +99,7 @@ export function ClientsView() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <SearchInput className="min-w-60 flex-1 max-md:basis-full" label="Rechercher un client" placeholder="Nom, téléphone, email ou numéro de pièce" value={search} onChange={setSearch} busy={!!search && clients.isPlaceholderData} />
+        <SearchInput className="min-w-60 flex-1 max-md:basis-full" label="Rechercher un client" placeholder="Nom, téléphone ou numéro de pièce" value={search} onChange={setSearch} busy={!!search && clients.isPlaceholderData} />
         <Segmented
           label="Statut"
           value={status}
@@ -140,7 +140,7 @@ export function ClientsView() {
             <EmptyState title="Aucun client enregistré" description="Créez la première fiche : son wallet s'ouvre automatiquement à 0 FCFA." action={<ButtonLink href="/dashboard/clients/new">Nouveau client</ButtonLink>} />
           )
         ) : (
-          <div className={cn("transition-opacity", clients.isPlaceholderData && "opacity-55")}>
+          <div className={cn("@container transition-opacity", clients.isPlaceholderData && "opacity-55")}>
             <div className="hidden md:block">
               <Table label="Clients">
                 <thead>
@@ -150,7 +150,7 @@ export function ClientsView() {
                     <Th right>Solde</Th>
                     <Th>Statut</Th>
                     {isAdmin && <Th>Enregistré par</Th>}
-                    <Th className="max-lg:hidden">Inscription</Th>
+                    <Th className="@max-[860px]:hidden">Inscription</Th>
                     <Th>
                       <span className="sr-only">Opérations</span>
                     </Th>
@@ -176,7 +176,7 @@ export function ClientsView() {
                           <AgentLabel agent={c.created_by} />
                         </Td>
                       )}
-                      <Td className="tabular whitespace-nowrap max-lg:hidden">{formatDate(c.created_at)}</Td>
+                      <Td className="tabular whitespace-nowrap @max-[860px]:hidden">{formatDate(c.created_at)}</Td>
                       <Td right className="pl-0">
                         <OperationShortcuts client={c} />
                       </Td>

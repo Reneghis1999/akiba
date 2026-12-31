@@ -1,0 +1,63 @@
+import { expect, type Page } from "@playwright/test";
+
+export const ADMIN = {
+  email: process.env.AKIBA_ADMIN_EMAIL ?? "",
+  password: process.env.AKIBA_ADMIN_PASSWORD ?? "",
+};
+
+/** Ignored by Git, like everything in test-results. */
+export const ADMIN_SESSION = "test-results/admin-session.json";
+
+/** Unique per run: accounts, clients and transactions are never deleted. */
+export const RUN = Date.now().toString(36);
+export const digits = (n: number) =>
+  Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
+
+/** Regular expression for an amount, whatever kind of space separates the thousands. */
+export const amount = (n: number) => new RegExp(`(?<![\\d\\s])${n.toLocaleString("en-US").replace(/,/g, "\\s")}(?!\\s?\\d)`);
+
+export async function login(page: Page, who: { email: string; password: string }) {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(who.email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(who.password);
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+}
+
+export async function logout(page: Page) {
+  await page.getByRole("button", { name: /^Compte de/ }).click();
+  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+/** Creates an AGENT through the interface; the page must be signed in as ADMIN. */
+export async function createAgent(page: Page, suffix = "") {
+  const agent = { first: "Afi", last: `Test${RUN}${suffix}`, email: `agent.${RUN}${suffix}@akiba.test`, password: `Guichet-${RUN}-Lome` };
+  await page.goto("/dashboard/agents");
+  await page.getByRole("button", { name: "Nouvel agent" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Prénom").fill(agent.first);
+  await dialog.getByLabel("Nom", { exact: true }).fill(agent.last);
+  await dialog.getByLabel("Email").fill(agent.email);
+  await dialog.getByLabel("Mot de passe", { exact: true }).fill(agent.password);
+  await dialog.getByRole("button", { name: "Créer le compte" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first()).toBeVisible();
+  return agent;
+}
+
+export async function createClient(page: Page, suffix = "") {
+  const client = { first: "Kokou", last: `Essai${RUN}${suffix}`, phone: `+2289${digits(7)}` };
+  await page.goto("/dashboard/clients/new");
+  await page.getByLabel("Prénom").fill(client.first);
+  await page.getByLabel("Nom", { exact: true }).fill(client.last);
+  await page.getByLabel("Genre").selectOption("MALE");
+  await page.getByLabel("Date de naissance").fill("1990-05-12");
+  await page.getByLabel("Type de pièce").selectOption("NATIONAL_ID");
+  await page.getByLabel("Numéro de pièce").fill(`TG-${RUN}${suffix}-${digits(4)}`);
+  await page.getByLabel("Téléphone").fill(client.phone);
+  await page.getByLabel("Adresse").fill("Lomé, Bè");
+  await page.getByRole("button", { name: "Créer le client" }).click();
+  await expect(page).toHaveURL(/\/dashboard\/clients\/[0-9a-f-]{36}$/);
+  return { ...client, name: `${client.first} ${client.last}`, id: page.url().split("/").pop()! };
+}

@@ -73,7 +73,7 @@ export function AgentView({ id }: { id: string }) {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Panel title="Dépôts et retraits, 14 derniers jours">
             {activity.isPending ? (

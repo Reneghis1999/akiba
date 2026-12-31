@@ -111,7 +111,7 @@ export function AgentsView() {
             }
           />
         ) : (
-          <div className={cn("transition-opacity", agents.isPlaceholderData && "opacity-55")}>
+          <div className={cn("@container transition-opacity", agents.isPlaceholderData && "opacity-55")}>
             <div className="hidden md:block">
               <Table label="Comptes">
                 <thead>
@@ -121,7 +121,7 @@ export function AgentsView() {
                     <Th>Rôle</Th>
                     <Th>Statut</Th>
                     <Th>Dernière connexion</Th>
-                    <Th className="max-lg:hidden">Création</Th>
+                    <Th className="@max-[860px]:hidden">Création</Th>
                   </tr>
                 </thead>
                 <tbody>
@@ -141,7 +141,7 @@ export function AgentsView() {
                         <StatusBadge active={a.is_active} />
                       </Td>
                       <Td className="whitespace-nowrap">{a.last_login ? relativeDay(a.last_login) : <span className="text-ink-soft">Jamais</span>}</Td>
-                      <Td className="tabular whitespace-nowrap max-lg:hidden">{formatDate(a.created_at)}</Td>
+                      <Td className="tabular whitespace-nowrap @max-[860px]:hidden">{formatDate(a.created_at)}</Td>
                     </LinkRow>
                   ))}
                 </tbody>

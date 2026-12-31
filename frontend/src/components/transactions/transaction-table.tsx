@@ -11,7 +11,14 @@ import { formatAmount } from "@/lib/money";
 import type { Transaction } from "@/types/api";
 import { AgentLabel } from "./agent-label";
 
-/** Ledger of operations: a table from md up, a two-line list on phones. */
+const WIDE = "@max-[790px]:hidden";
+const WIDEST = "@max-[930px]:hidden";
+
+/**
+ * Ledger of operations. It follows the width of its own frame, not of the window:
+ * agent, then reference give way first, then the table becomes a two-line list.
+ * Amount and balance are always visible.
+ */
 export function TransactionTable({
   rows,
   showClient = true,
@@ -30,41 +37,35 @@ export function TransactionTable({
   dimmed?: boolean;
   href?: (t: Transaction) => string;
 }) {
+  // Without the reference column there is room for the agent much earlier.
+  const agentClass = showReference ? WIDEST : "@max-[680px]:hidden";
+  const tableClass = showClient ? "@min-[640px]:block" : "@min-[560px]:block";
+  const listClass = showClient ? "@min-[640px]:hidden" : "@min-[560px]:hidden";
   return (
-    <div className={cn("transition-opacity", dimmed && "opacity-55")} aria-busy={dimmed || undefined}>
-      <div className="hidden md:block">
+    <div className={cn("@container transition-opacity", dimmed && "opacity-55")} aria-busy={dimmed || undefined}>
+      <div className={cn("hidden", tableClass)}>
         <Table label="Opérations">
           <thead>
             <tr>
               <Th>Date</Th>
-              {showReference && <Th>Référence</Th>}
+              {showReference && <Th className={WIDE}>Référence</Th>}
               {showClient && <Th>Client</Th>}
               <Th>Opération</Th>
               <Th right>Montant</Th>
               {showBalance && <Th right>Solde après</Th>}
-              {showAgent && <Th>Agent</Th>}
+              {showAgent && <Th className={agentClass}>Agent</Th>}
             </tr>
           </thead>
           <tbody>
             {rows.map((t) => (
               <LinkRow key={t.id} href={href(t)}>
                 <Td className="tabular whitespace-nowrap">
-                  {showReference ? (
-                    <>
-                      {formatDate(t.created_at)} <span className="text-ink-soft">{formatTime(t.created_at)}</span>
-                    </>
-                  ) : (
-                    <Link href={href(t)} className={cellLink}>
-                      {formatDate(t.created_at)} <span className="font-normal text-ink-soft">{formatTime(t.created_at)}</span>
-                    </Link>
-                  )}
+                  <Link href={href(t)} className={cellLink}>
+                    {formatDate(t.created_at)} <span className="font-normal text-ink-soft">{formatTime(t.created_at)}</span>
+                  </Link>
                 </Td>
                 {showReference && (
-                  <Td>
-                    <Link href={href(t)} className="font-mono text-[13px] whitespace-nowrap underline-offset-4 hover:underline">
-                      {t.reference}
-                    </Link>
-                  </Td>
+                  <Td className={cn("font-mono text-[13px] whitespace-nowrap", WIDE)}>{t.reference}</Td>
                 )}
                 {showClient && (
                   <Td>
@@ -85,7 +86,7 @@ export function TransactionTable({
                   </Td>
                 )}
                 {showAgent && (
-                  <Td className="whitespace-nowrap">
+                  <Td className={cn("whitespace-nowrap", agentClass)}>
                     <AgentLabel agent={t.performed_by} />
                   </Td>
                 )}
@@ -95,7 +96,7 @@ export function TransactionTable({
         </Table>
       </div>
 
-      <ul className="divide-y divide-line md:hidden">
+      <ul className={cn("divide-y divide-line", listClass)}>
         {rows.map((t) => (
           <li key={t.id}>
             <Link href={href(t)} className="flex min-h-16 items-center gap-3 px-4 py-2.5 active:bg-canvas">
