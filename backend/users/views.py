@@ -2,7 +2,7 @@ from django.db.models import Q
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
@@ -19,17 +19,19 @@ from .serializers import (
     AgentUpdateSerializer,
     LoginSerializer,
     LogoutSerializer,
+    OwnPasswordSerializer,
     PasswordResetSerializer,
     RefreshSerializer,
+    TokenPairSerializer,
     UserSerializer,
 )
-from .throttling import LoginAccountThrottle, LoginServerThrottle
+from .throttling import LoginAccountHourlyThrottle, LoginAccountThrottle, LoginAddressThrottle, OwnPasswordThrottle
 
 
 @extend_schema(tags=["Authentification"], summary="Connexion (email + mot de passe)")
 class LoginView(TokenObtainPairView):
     serializer_class = LoginSerializer
-    throttle_classes = [LoginAccountThrottle, LoginServerThrottle]
+    throttle_classes = [LoginAccountThrottle, LoginAccountHourlyThrottle, LoginAddressThrottle]
 
 
 @extend_schema(tags=["Authentification"], summary="Renouveler le jeton d'accès")
@@ -56,10 +58,29 @@ class LogoutView(APIView):
 
 @extend_schema(tags=["Authentification"], summary="Utilisateur connecté")
 class MeView(generics.RetrieveAPIView):
+    permission_classes = [IsAuthenticated]  # also answers someone who still has to choose a password
     serializer_class = UserSerializer
 
     def get_object(self):
         return self.request.user
+
+
+class OwnPasswordView(APIView):
+    """Changes one's own password. Every other session ends; this one goes on with the new tokens."""
+
+    permission_classes = [IsAuthenticated]
+    throttle_classes = [OwnPasswordThrottle]
+
+    @extend_schema(
+        tags=["Authentification"],
+        summary="Changer son propre mot de passe (ferme ses autres sessions)",
+        request=OwnPasswordSerializer,
+        responses=TokenPairSerializer,
+    )
+    def post(self, request):
+        serializer = OwnPasswordSerializer(request.user, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(services.change_own_password(user=request.user, password=serializer.validated_data["password"]))
 
 
 @extend_schema_view(

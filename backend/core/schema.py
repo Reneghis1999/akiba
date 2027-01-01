@@ -47,7 +47,7 @@ def add_errors_and_permissions(result, generator, request, public):
             if operation.get("security"):
                 responses.setdefault("401", _response("Jeton absent ou expiré, ou compte désactivé."))
                 access = "ADMIN uniquement." if admin_only else "ADMIN : toutes les données. AGENT : ses propres clients uniquement."
-                if path.endswith("/auth/me/"):
+                if path.endswith(("/auth/me/", "/auth/password/")):
                     access = "tout utilisateur connecté."
                 operation["description"] = f"{operation.get('description', '').strip()}\n\n**Accès** : {access}".strip()
             if admin_only:
@@ -63,5 +63,5 @@ def add_errors_and_permissions(result, generator, request, public):
                 responses.setdefault("409", _response("Clé d'idempotence déjà utilisée pour une autre opération (`idempotency_conflict`)."))
             if path.endswith("/auth/login/"):
                 responses["401"] = _response("Email ou mot de passe incorrect, ou compte désactivé.")
-                responses["429"] = _response("Trop de tentatives sur ce compte ou depuis ce serveur.")
+                responses["429"] = _response("Trop de tentatives sur ce compte ou depuis cette connexion.")
     return result

@@ -7,7 +7,7 @@ from clients.views import ClientViewSet
 from core.views import HealthView
 from dashboard.views import DashboardView
 from transactions.views import TransactionViewSet
-from users.views import LoginView, LogoutView, MeView, RefreshView, UserViewSet
+from users.views import LoginView, LogoutView, MeView, OwnPasswordView, RefreshView, UserViewSet
 from wallets.views import WalletViewSet
 
 router = DefaultRouter(trailing_slash=True)
@@ -21,6 +21,7 @@ api_v1 = [
     path("auth/refresh/", RefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("auth/me/", MeView.as_view(), name="auth-me"),
+    path("auth/password/", OwnPasswordView.as_view(), name="auth-password"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),
     path("", include(router.urls)),
 ]

@@ -40,11 +40,15 @@ ON_VERCEL = bool(os.getenv("VERCEL"))
 
 DEBUG = env_bool("DJANGO_DEBUG", "False" if ON_VERCEL else "True")
 
+MIN_SECRET_KEY_LENGTH = 32
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:
     if not DEBUG:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False.")
     SECRET_KEY = "django-insecure-development-only-key"
+elif not DEBUG and (len(SECRET_KEY) < MIN_SECRET_KEY_LENGTH or SECRET_KEY.startswith("django-insecure")):
+    # It signs the session tokens: whoever guesses it can sign in as anyone.
+    raise ImproperlyConfigured(f"DJANGO_SECRET_KEY must be random, {MIN_SECRET_KEY_LENGTH} characters at least.")
 
 # The internal Vercel address is not known in advance, and nobody else can reach it.
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "*" if ON_VERCEL else "localhost,127.0.0.1")
@@ -197,7 +201,7 @@ REST_FRAMEWORK = {
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "core.permissions.IsStaffMember",
     ],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
@@ -206,7 +210,8 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": [],
     "DEFAULT_THROTTLE_RATES": {
         "login": os.getenv("AKIBA_LOGIN_THROTTLE", "10/min"),
-        "login_server": os.getenv("AKIBA_LOGIN_SERVER_THROTTLE", "60/min"),
+        "login_hourly": os.getenv("AKIBA_LOGIN_HOURLY_THROTTLE", "40/hour"),
+        "login_address": os.getenv("AKIBA_LOGIN_ADDRESS_THROTTLE", "30/min"),
         "recipient_phone": os.getenv("AKIBA_RECIPIENT_PHONE_THROTTLE", "30/min"),
     },
     "COERCE_DECIMAL_TO_STRING": True,
@@ -218,7 +223,8 @@ if DEBUG:
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "15"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(hours=int(os.getenv("JWT_REFRESH_HOURS", "24"))),
+    # Renewed while AKIBA is in use, so this is how long a session survives once it is left alone.
+    "REFRESH_TOKEN_LIFETIME": timedelta(hours=int(os.getenv("JWT_REFRESH_HOURS", "1"))),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
     "UPDATE_LAST_LOGIN": True,
@@ -228,6 +234,9 @@ SIMPLE_JWT = {
     # A new password closes the sessions already open at once, not at the end of their access token.
     "CHECK_REVOKE_TOKEN": True,
 }
+
+# However busy a session is, the password is asked again after this long: one working day.
+AKIBA_SESSION_LIFETIME = timedelta(hours=int(os.getenv("JWT_SESSION_HOURS", "12")))
 
 
 # ============================================================

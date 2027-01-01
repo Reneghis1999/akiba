@@ -84,7 +84,8 @@ services:
       - /app/node_modules
       - /app/.next
     ports:
-      - "${FRONTEND_PUBLISHED_PORT:-3000}:3000"
+      # This computer only. To try from a phone on the same network: "3000:3000", on a network you trust.
+      - "127.0.0.1:${FRONTEND_PUBLISHED_PORT:-3000}:3000"
     networks: [akiba]
     depends_on:
       backend:

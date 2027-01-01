@@ -43,6 +43,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     role = models.CharField("rôle", max_length=10, choices=Role.choices, default=Role.AGENT)
     is_active = models.BooleanField("actif", default=True)
     is_staff = models.BooleanField("accès admin Django", default=False)
+    # Set when someone else chose the password: see core.permissions.IsStaffMember.
+    must_change_password = models.BooleanField("doit choisir son mot de passe", default=False, db_default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

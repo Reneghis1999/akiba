@@ -6,13 +6,20 @@
 # without them. An HTTPS reverse proxy must stand in front of the frontend, because session
 # cookies are only sent over HTTPS. Details: docs/PRODUCTION.md.
 
+# A compromised process gains nothing: no administrator capability, no way to acquire one.
+x-locked: &locked
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 services:
   db:
+    security_opt: ["no-new-privileges:true"]
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD doit être défini}
     ports: !reset []
 
   backend:
+    <<: *locked
     environment:
       DJANGO_DEBUG: "False"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY doit être défini}
@@ -26,6 +33,7 @@ services:
     ports: !reset []
 
   frontend:
+    <<: *locked
     build:
       target: run
     ports: !override

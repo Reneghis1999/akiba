@@ -59,6 +59,12 @@ class DeploymentSettingsTests(SimpleTestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("DJANGO_SECRET_KEY must be set", result.stderr)
 
+    def test_a_guessable_secret_key_is_refused(self):
+        for key in ("change-me-in-development", "django-insecure-" + "x" * 50):
+            result = self.load(DJANGO_DEBUG="False", DJANGO_SECRET_KEY=key)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("must be random", result.stderr)
+
     def test_other_servers_keep_the_strict_defaults(self):
         result = self.load(DJANGO_DEBUG="False", DJANGO_SECRET_KEY="x" * 50)
         debug, hosts, ssl_redirect, _ = json.loads(result.stdout)
