@@ -30,6 +30,9 @@ export const createAgent = (payload: CreateAgentPayload) => api<Agent>("users", 
 /** `PATCH /api/v1/users/{id}/` (ADMIN) */
 export const updateAgent = (id: string, payload: UpdateAgentPayload) => api<Agent>(`users/${id}`, { method: "PATCH", body: payload });
 
+/** `POST /api/v1/users/{id}/password/` (ADMIN, never for oneself). The person has to sign in again. */
+export const resetAgentPassword = (id: string, password: string) => api<Agent>(`users/${id}/password`, { method: "POST", body: { password } });
+
 /** `POST /api/v1/users/{id}/activate/` · `/deactivate/` (ADMIN). Deactivation revokes the agent's sessions. */
 export const setAgentActive = (id: string, active: boolean) =>
   api<Agent>(`users/${id}/${active ? "activate" : "deactivate"}`, { method: "POST" });

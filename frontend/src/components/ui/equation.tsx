@@ -1,5 +1,3 @@
-import { Fragment } from "react";
-
 import { cn } from "@/lib/cn";
 import type { DecimalString, Transaction } from "@/types/api";
 import { Figure } from "./amount";
@@ -13,58 +11,62 @@ export interface Term {
   note?: React.ReactNode;
 }
 
+const TINT = { deposit: "bg-royal-wash", withdrawal: "bg-brass-wash" };
+const INK = { deposit: "text-royal-deep", withdrawal: "text-brass-deep" };
+const BAR = { deposit: "bg-royal", withdrawal: "bg-brass" };
+
 /**
- * The AKIBA signature: every balance movement is written as the check a cashier does.
+ * The AKIBA signature: every balance movement is written as the check a cashier does,
+ * with the same blue and brass columns as the ledger below it.
  * Terms come from the API as they are. Nothing is added up here.
+ *
+ * It follows the width of its own frame: one line when there is room, one row per term otherwise.
+ * `sheet` is the version of the printed documents, drawn like their PDF.
  */
-export function Equation({ terms, inverse, size = "md", className }: { terms: Term[]; inverse?: boolean; size?: "md" | "lg"; className?: string }) {
+export function Equation({ terms, size = "md", sheet, className }: { terms: Term[]; size?: "md" | "lg"; sheet?: boolean; className?: string }) {
+  const three = terms.length === 3;
+  const row = three ? "@min-[480px]:grid-cols-[1fr_1fr_1.1fr]" : "@min-[640px]:grid-cols-[1fr_1fr_1fr_1.3fr]";
+  const cell = three ? "@min-[480px]:grid @min-[480px]:py-3.5" : "@min-[640px]:grid @min-[640px]:py-4";
+  const noted = three ? "@min-[480px]:block" : "@min-[640px]:block";
   return (
-    <dl
-      className={cn(
-        "grid gap-y-3 md:grid-rows-[auto_auto_auto] md:gap-x-5 md:gap-y-0",
-        terms.length === 3 ? "md:grid-cols-[1fr_auto_1fr_auto_1.15fr]" : "md:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1.25fr]",
-        className,
-      )}
-    >
-      {terms.map((t, i) => {
-        const last = i === terms.length - 1;
-        const operator = i === 0 ? "" : last ? "=" : t.sign;
-        const bar = t.tone === "deposit" ? (inverse ? "bg-sky" : "bg-royal") : t.tone === "withdrawal" ? (inverse ? "bg-gold" : "bg-brass") : null;
-        const soft = inverse ? "text-sky" : "text-ink-soft";
-        return (
-          <Fragment key={t.label}>
-            {operator && (
-              <span aria-hidden className={cn("figure hidden font-medium md:row-start-2 md:block md:self-baseline", size === "lg" ? "text-[28px]" : "text-[22px]", soft)}>
-                {operator}
-              </span>
-            )}
-            {/* Label, figure and note share the grid rows, so every figure sits on one baseline. */}
-            <div
-              className={cn(
-                "flex min-w-0 items-baseline justify-between gap-3 md:row-span-3 md:row-start-1 md:grid md:grid-rows-subgrid md:gap-0",
-                last && "border-t pt-3 md:border-0 md:pt-0",
-                inverse ? "border-white/25" : "border-line-strong",
-              )}
-            >
-              <dt className={cn("flex items-center gap-1.5 text-[13px]", soft)}>
-                {bar && <span aria-hidden className={cn("h-3 w-1", bar)} />}
-                <span>{t.label}</span>
+    <div className={cn("@container", className)}>
+      <dl className={cn("grid grid-cols-1", row)}>
+        {terms.map((t, i) => {
+          const last = i === terms.length - 1;
+          const operator = i === 0 ? "" : last ? "=" : t.sign;
+          const soft = t.tone && !sheet ? INK[t.tone] : "text-ink-soft";
+          return (
+            // Label, figure and note share the grid rows, so every figure sits on one baseline.
+            <div key={t.label} className={cn("row-span-3 flex min-w-0 grid-rows-subgrid items-baseline justify-between gap-x-3 gap-y-0 px-3 py-2.5", cell, sheet && "first:pl-0 last:pr-0 max-sm:px-0", t.tone && !sheet && TINT[t.tone])}>
+              <dt className={cn("flex items-baseline gap-1.5 text-[13px]", t.tone && !sheet && "font-medium", soft)}>
+                {t.tone && sheet && <span aria-hidden className={cn("h-3 w-1 self-center", BAR[t.tone])} />}
+                {t.label}
               </dt>
-              <dd className="md:self-baseline">
-                <span aria-hidden className="figure mr-1 md:hidden">
-                  {operator}
-                </span>
-                <Figure
-                  value={t.value}
-                  className={cn(size === "lg" ? (last ? "text-[26px] xl:text-[40px]" : "text-[20px] xl:text-[28px]") : last ? "text-[20px] md:text-[26px]" : "text-[18px] md:text-[22px]", "leading-tight")}
-                />
+              <dd
+                className={cn(
+                  "leading-tight",
+                  size === "lg"
+                    ? last
+                      ? "text-[24px] @min-[900px]:text-[40px]"
+                      : "text-[20px] @min-[900px]:text-[28px]"
+                    : last
+                      ? "text-[20px] @min-[480px]:text-[26px]"
+                      : "text-[18px] @min-[480px]:text-[22px]",
+                )}
+              >
+                {operator && (
+                  <span aria-hidden className={cn("figure mr-[0.3em] font-medium", soft)}>
+                    {operator}
+                  </span>
+                )}
+                <Figure value={t.value} />
               </dd>
-              {t.note && <dd className={cn("hidden text-[13px] md:block", soft)}>{t.note}</dd>}
+              {t.note && <dd className={cn("hidden text-[13px]", noted, soft)}>{t.note}</dd>}
             </div>
-          </Fragment>
-        );
-      })}
-    </dl>
+          );
+        })}
+      </dl>
+    </div>
   );
 }
 

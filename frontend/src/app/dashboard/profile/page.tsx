@@ -11,7 +11,7 @@ export default function ProfilePage() {
   return (
     <div className="max-w-[720px]">
       <PageHeader title="Profil" crumbs={[{ label: "Profil" }]} description={user.role === "ADMIN" ? "Votre nom et votre email se modifient depuis votre fiche, dans Agents." : "Pour corriger une information, adressez-vous à un administrateur."} />
-      <Panel bodyClassName="px-4 py-1 md:px-6">
+      <Panel>
         <DataList
           items={[
             { label: "Prénom", value: user.first_name },

@@ -98,7 +98,7 @@ export function ClientsView() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <SearchInput className="min-w-60 flex-1 max-md:basis-full" label="Rechercher un client" placeholder="Nom, téléphone ou numéro de pièce" value={search} onChange={setSearch} busy={!!search && clients.isPlaceholderData} />
         <Segmented
           label="Statut"
@@ -120,11 +120,11 @@ export function ClientsView() {
         </Select>
       </div>
 
-      <div className="rounded-panel border border-line bg-paper">
+      <div className="border-t-2 border-ink">
         {clients.isPending ? (
           <SkeletonRows rows={10} />
         ) : clients.isError ? (
-          <ErrorState className="m-4" error={clients.error} onRetry={() => clients.refetch()} />
+          <ErrorState className="mt-4" error={clients.error} onRetry={() => clients.refetch()} />
         ) : clients.data.results.length === 0 ? (
           filtered ? (
             <EmptyState
@@ -147,7 +147,9 @@ export function ClientsView() {
                   <tr>
                     <Th>Client</Th>
                     <Th>Téléphone</Th>
-                    <Th right>Solde</Th>
+                    <Th right>
+                      Solde <span className="font-normal opacity-80">FCFA</span>
+                    </Th>
                     <Th>Statut</Th>
                     {isAdmin && <Th>Enregistré par</Th>}
                     <Th className="@max-[860px]:hidden">Inscription</Th>
@@ -166,7 +168,7 @@ export function ClientsView() {
                       </Td>
                       <Td className="tabular whitespace-nowrap">{formatPhone(c.phone_number)}</Td>
                       <Td right className="font-semibold whitespace-nowrap">
-                        {formatAmount(c.wallet.balance)}
+                        {formatAmount(c.wallet.balance, { currency: false })}
                       </Td>
                       <Td>
                         <StatusBadge active={c.is_active} />
@@ -188,7 +190,7 @@ export function ClientsView() {
             <ul className="divide-y divide-line md:hidden">
               {clients.data.results.map((c) => (
                 <li key={c.id}>
-                  <Link href={`/dashboard/clients/${c.id}`} className="flex min-h-16 items-center justify-between gap-4 px-4 py-2.5 active:bg-canvas">
+                  <Link href={`/dashboard/clients/${c.id}`} className="flex min-h-16 items-center justify-between gap-4 py-2.5 active:bg-canvas">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{c.full_name}</span>
                       <span className="tabular block text-[13px] text-ink-soft">{formatPhone(c.phone_number)}</span>

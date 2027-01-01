@@ -6,19 +6,19 @@
 
   --ink: #0f172a;
   --ink-soft: #475569;
-  --royal: #1e3a8a; /* brand, primary action, deposit */
+  --royal: #1e3a8a; /* brand, cover (navigation), primary action, deposit */
   --royal-deep: #172e6e;
   --royal-wash: #e8eefa;
-  --sky: #c3d0f2; /* secondary text on royal */
+  --sky: #c3d0f2; /* secondary text on royal and royal-deep */
   --brass: #a16207; /* withdrawal */
   --brass-deep: #854d0e;
   --brass-wash: #fbf1dc;
   --gold: #f2be4b; /* on royal only */
 
-  --canvas: #f8fafc;
-  --paper: #ffffff;
+  --paper: #ffffff; /* the page */
+  --canvas: #f8fafc; /* row under the pointer, footer of a dialog */
+  --rail: #eff3f8; /* head of a ledger, desk under a printed sheet */
   --muted: #e8ecf1;
-  --rail: #eff3f8; /* sidebar: halfway between canvas and muted */
   --line: #e2e8f0;
   --line-strong: #cbd5e1;
   --control: #7c8ba1; /* field borders, 3.5:1 on paper */
@@ -63,18 +63,18 @@
   --radius-overlay: 10px;
 
   --shadow-overlay: 0 24px 60px -20px rgb(15 23 42 / 0.45);
-  --shadow-menu: 0 12px 28px -14px rgb(15 23 42 / 0.4);
+  --shadow-sheet: 0 1px 3px rgb(15 23 42 / 0.18);
 }
 
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
     text-rendering: optimizeLegibility;
-    scroll-padding-top: 72px;
+    scroll-padding: 72px 0 88px; /* phone: top bar and bottom tabs never cover the focused field */
   }
 
   body {
-    background: var(--canvas);
+    background: var(--paper);
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 14px;
@@ -127,6 +127,10 @@
     outline-color: var(--gold);
   }
 
+  .on-royal .on-paper :focus-visible {
+    outline-color: var(--royal);
+  }
+
   .scroll-thin {
     scrollbar-width: thin;
     scrollbar-color: var(--line-strong) transparent;
@@ -150,7 +154,7 @@
   }
 
   .print-sheet {
-    border: 0 !important;
+    box-shadow: none !important;
     max-width: none !important;
     padding: 0 !important;
   }

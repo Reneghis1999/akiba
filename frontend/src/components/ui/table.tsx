@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { cn } from "@/lib/cn";
 
-/** Dense ledger table: 48px rows, hairlines, no zebra. Below md, each screen shows a list instead. */
+/** Ledger: tinted head, 44px rows, hairlines. Below md, each screen shows a list instead. */
 export function Table({ children, className, label }: { children: React.ReactNode; className?: string; label: string }) {
   return (
     <div className="scroll-thin overflow-x-auto">
@@ -15,17 +15,26 @@ export function Table({ children, className, label }: { children: React.ReactNod
   );
 }
 
-export function Th({ children, right, className, ...props }: { right?: boolean } & React.ThHTMLAttributes<HTMLTableCellElement>) {
+/** As in a savings book, money in and money out each have their own coloured column. */
+type Movement = "deposit" | "withdrawal";
+const HEAD: Record<Movement, string> = { deposit: "bg-royal-wash text-royal-deep", withdrawal: "bg-brass-wash text-brass-deep" };
+const CELL: Record<Movement, string> = { deposit: "bg-royal-wash/50", withdrawal: "bg-brass-wash/50" };
+
+export function Th({ children, right, movement, className, ...props }: { right?: boolean; movement?: Movement } & React.ThHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <th scope="col" className={cn("h-9 border-b border-line-strong px-4 text-[13px] font-medium whitespace-nowrap text-ink-soft", right && "text-right", className)} {...props}>
+    <th
+      scope="col"
+      className={cn("h-9 border-b border-line-strong bg-rail px-3 text-[13px] font-medium whitespace-nowrap text-ink-soft", right && "text-right", movement && HEAD[movement], className)}
+      {...props}
+    >
       {children}
     </th>
   );
 }
 
-export function Td({ children, right, className, ...props }: { right?: boolean } & React.TdHTMLAttributes<HTMLTableCellElement>) {
+export function Td({ children, right, movement, className, ...props }: { right?: boolean; movement?: Movement } & React.TdHTMLAttributes<HTMLTableCellElement>) {
   return (
-    <td className={cn("h-12 border-b border-line px-4 py-1.5 group-last:border-b-0", right && "tabular text-right", className)} {...props}>
+    <td className={cn("h-11 border-b border-line px-3 py-1.5", right && "tabular text-right", movement && CELL[movement], className)} {...props}>
       {children}
     </td>
   );
@@ -36,7 +45,7 @@ export function LinkRow({ href, children, className }: { href: string; children:
   const router = useRouter();
   return (
     <tr
-      className={cn("group cursor-pointer transition-colors hover:bg-canvas", className)}
+      className={cn("cursor-pointer transition-colors hover:bg-rail", className)}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest("a,button") || window.getSelection()?.toString()) return;
         if (e.metaKey || e.ctrlKey) window.open(href, "_blank");

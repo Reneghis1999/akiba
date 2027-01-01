@@ -25,7 +25,7 @@ export function Pagination({
   const start = (page - 1) * pageSize + 1;
   const end = Math.min(count, page * pageSize);
   return (
-    <nav aria-label="Pagination" className={cn("flex items-center justify-between gap-3 border-t border-line px-4 py-2 text-[13px] text-ink-soft", className)}>
+    <nav aria-label="Pagination" className={cn("flex items-center justify-between gap-3 px-3 py-2 text-[13px] max-md:px-0 text-ink-soft", className)}>
       <p className="tabular" aria-live="polite">
         <span className="font-medium text-ink">
           {start} à {end}

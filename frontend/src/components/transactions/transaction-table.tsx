@@ -11,13 +11,15 @@ import { formatAmount } from "@/lib/money";
 import type { Transaction } from "@/types/api";
 import { AgentLabel } from "./agent-label";
 
-const WIDE = "@max-[790px]:hidden";
-const WIDEST = "@max-[930px]:hidden";
+/** The unit is written once, in the head of the column. */
+const Unit = () => <span className="font-normal opacity-80">FCFA</span>;
+const bare = { currency: false };
 
 /**
- * Ledger of operations. It follows the width of its own frame, not of the window:
- * agent, then reference give way first, then the table becomes a two-line list.
- * Amount and balance are always visible.
+ * Ledger of operations, written like a savings book: money in and money out each
+ * have their own column, so the day is read by its two coloured bands.
+ * It follows the width of its own frame, not of the window: agent, then reference
+ * give way first, then the table becomes a two-line list. Amount and balance stay.
  */
 export function TransactionTable({
   rows,
@@ -37,10 +39,11 @@ export function TransactionTable({
   dimmed?: boolean;
   href?: (t: Transaction) => string;
 }) {
-  // Each column left out makes room for the agent earlier.
-  const agentClass = showReference ? WIDEST : showClient ? "@max-[810px]:hidden" : "@max-[680px]:hidden";
-  const tableClass = showClient ? "@min-[640px]:block" : "@min-[560px]:block";
-  const listClass = showClient ? "@min-[640px]:hidden" : "@min-[560px]:hidden";
+  // Each column left out makes room for the next one earlier.
+  const referenceClass = "@max-[760px]:hidden";
+  const agentClass = showReference ? "@max-[900px]:hidden" : showClient ? "@max-[740px]:hidden" : "@max-[600px]:hidden";
+  const tableClass = showClient ? "@min-[620px]:block" : "@min-[520px]:block";
+  const listClass = showClient ? "@min-[620px]:hidden" : "@min-[520px]:hidden";
   return (
     <div className={cn("@container transition-opacity", dimmed && "opacity-55")} aria-busy={dimmed || undefined}>
       <div className={cn("hidden", tableClass)}>
@@ -48,11 +51,19 @@ export function TransactionTable({
           <thead>
             <tr>
               <Th>Date</Th>
-              {showReference && <Th className={WIDE}>Référence</Th>}
+              {showReference && <Th className={referenceClass}>Référence</Th>}
               {showClient && <Th>Client</Th>}
-              <Th>Opération</Th>
-              <Th right>Montant</Th>
-              {showBalance && <Th right>Solde après</Th>}
+              <Th right movement="deposit">
+                Dépôt <Unit />
+              </Th>
+              <Th right movement="withdrawal">
+                Retrait <Unit />
+              </Th>
+              {showBalance && (
+                <Th right>
+                  Solde après <Unit />
+                </Th>
+              )}
               {showAgent && <Th className={agentClass}>Agent</Th>}
             </tr>
           </thead>
@@ -64,9 +75,7 @@ export function TransactionTable({
                     {formatDate(t.created_at)} <span className="font-normal text-ink-soft">{formatTime(t.created_at)}</span>
                   </Link>
                 </Td>
-                {showReference && (
-                  <Td className={cn("font-mono text-[13px] whitespace-nowrap", WIDE)}>{t.reference}</Td>
-                )}
+                {showReference && <Td className={cn("font-mono text-[13px] whitespace-nowrap", referenceClass)}>{t.reference}</Td>}
                 {showClient && (
                   <Td>
                     <Link href={`/dashboard/clients/${t.client.id}`} className={cellLink}>
@@ -74,15 +83,19 @@ export function TransactionTable({
                     </Link>
                   </Td>
                 )}
-                <Td>
-                  <TypeMark type={t.transaction_type} />
-                </Td>
-                <Td right className="whitespace-nowrap">
-                  <SignedAmount value={t.amount} type={t.transaction_type} />
-                </Td>
+                {(["DEPOSIT", "WITHDRAWAL"] as const).map((type) => (
+                  <Td key={type} right movement={type === "DEPOSIT" ? "deposit" : "withdrawal"} className="font-semibold whitespace-nowrap">
+                    {t.transaction_type === type && (
+                      <>
+                        <span className="sr-only">{TYPE_LABEL[type]} </span>
+                        {formatAmount(t.amount, bare)}
+                      </>
+                    )}
+                  </Td>
+                ))}
                 {showBalance && (
                   <Td right className="whitespace-nowrap">
-                    {formatAmount(t.balance_after)}
+                    {formatAmount(t.balance_after, bare)}
                   </Td>
                 )}
                 {showAgent && (
@@ -99,7 +112,7 @@ export function TransactionTable({
       <ul className={cn("divide-y divide-line", listClass)}>
         {rows.map((t) => (
           <li key={t.id}>
-            <Link href={href(t)} className="flex min-h-16 items-center gap-3 px-4 py-2.5 active:bg-canvas">
+            <Link href={href(t)} className="flex min-h-16 items-center gap-3 py-2.5 active:bg-canvas">
               <TypeMark type={t.transaction_type} label={false} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{showClient ? t.client.full_name : TYPE_LABEL[t.transaction_type]}</span>

@@ -3,6 +3,7 @@
 import { FileDown, Printer, Sheet } from "lucide-react";
 
 import { Logo } from "@/components/brand/logo";
+import { Desk } from "./desk";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/field";
 import { Equation } from "@/components/ui/equation";
@@ -25,7 +26,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 function StatementSheet({ statement: s }: { statement: Statement }) {
   const bare = { currency: false };
   return (
-    <article className="print-sheet max-w-[960px] border border-line-strong bg-paper p-4 sm:p-10" aria-label="Relevé de compte">
+    <article className="print-sheet w-full max-w-[960px] bg-paper p-4 shadow-sheet sm:p-10" aria-label="Relevé de compte">
       <div className="flex items-start justify-between gap-4">
         <Logo />
         <div className="text-right">
@@ -43,7 +44,8 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
         <p className="font-mono text-[13px] break-all text-ink-soft">Wallet {s.wallet}</p>
       </div>
       <Equation
-        className="print-keep mt-5 border-y border-ink py-5"
+        sheet
+        className="print-keep mt-5 border-y border-ink py-1"
         terms={[
           { label: "Solde d'ouverture", value: s.opening_balance },
           { label: "Dépôts", value: s.total_deposits, sign: "+", tone: "deposit", note: plural(s.deposits_count, "opération") },
@@ -59,31 +61,35 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
             <Table label="Opérations de la période">
               <thead>
                 <tr>
-                  <Th className="pl-0">Date</Th>
+                  <Th>Date</Th>
                   <Th>Référence</Th>
                   <Th>Agent</Th>
-                  <Th right>Dépôt</Th>
-                  <Th right>Retrait</Th>
-                  <Th right className="pr-0">
+                  <Th right movement="deposit">
+                    Dépôt
+                  </Th>
+                  <Th right movement="withdrawal">
+                    Retrait
+                  </Th>
+                  <Th right>
                     Solde
                   </Th>
                 </tr>
               </thead>
               <tbody>
                 {s.transactions.map((t) => (
-                  <tr key={t.id} className="group">
-                    <Td className="tabular h-9 pl-0 whitespace-nowrap">
+                  <tr key={t.id}>
+                    <Td className="tabular h-9 whitespace-nowrap">
                       {formatDate(t.created_at)} <span className="text-ink-soft">{formatTime(t.created_at)}</span>
                     </Td>
                     <Td className="h-9 font-mono text-[13px] whitespace-nowrap">{t.reference}</Td>
                     <Td className="h-9 [overflow-wrap:anywhere]">{t.performed_by.full_name}</Td>
-                    <Td right className="h-9 whitespace-nowrap">
+                    <Td right movement="deposit" className="h-9 whitespace-nowrap">
                       {t.transaction_type === "DEPOSIT" ? formatAmount(t.amount, bare) : ""}
                     </Td>
-                    <Td right className="h-9 whitespace-nowrap">
+                    <Td right movement="withdrawal" className="h-9 whitespace-nowrap">
                       {t.transaction_type === "WITHDRAWAL" ? formatAmount(t.amount, bare) : ""}
                     </Td>
-                    <Td right className="h-9 pr-0 font-semibold whitespace-nowrap">
+                    <Td right className="h-9 font-semibold whitespace-nowrap">
                       {formatAmount(t.balance_after, bare)}
                     </Td>
                   </tr>
@@ -141,7 +147,7 @@ export function StatementView({ clientId }: { clientId: string }) {
   return (
     <>
       <PageHeader
-        className="no-print max-w-[960px]"
+        className="no-print"
         title="Relevé de compte"
         crumbs={[{ label: "Clients", href: "/dashboard/clients" }, { label: client.data?.full_name ?? "Client", href: `/dashboard/clients/${clientId}` }, { label: "Relevé" }]}
         actions={
@@ -188,7 +194,9 @@ export function StatementView({ clientId }: { clientId: string }) {
       ) : statement.isError ? (
         <ErrorState error={statement.error} onRetry={() => statement.refetch()} className="max-w-[960px]" />
       ) : (
-        <StatementSheet statement={statement.data} />
+        <Desk>
+          <StatementSheet statement={statement.data} />
+        </Desk>
       )}
     </>
   );

@@ -1,13 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Field, Input, Select } from "@/components/ui/field";
+import { Field, Input, PasswordInput, Select } from "@/components/ui/field";
 import { InlineNotice } from "@/components/ui/states";
 import { isApiError } from "@/lib/api-error";
 import type { Agent, CreateAgentPayload, UpdateAgentPayload } from "@/types/api";
@@ -17,12 +15,14 @@ const identity = {
   last_name: z.string().trim().min(1, "Saisissez le nom.").max(100, "100 caractères au plus."),
   email: z.string().trim().min(1, "Saisissez l'email.").pipe(z.email("Cette adresse email est incomplète.")),
 };
+const password = z.string().min(10, "10 caractères au moins.").regex(/\D/, "Le mot de passe ne peut pas être composé uniquement de chiffres.");
 const createSchema = z.object({
   ...identity,
-  password: z.string().min(10, "10 caractères au moins.").regex(/\D/, "Le mot de passe ne peut pas être composé uniquement de chiffres."),
+  password,
   role: z.enum(["AGENT", "ADMIN"]),
 });
 const editSchema = z.object(identity);
+const passwordSchema = z.object({ password });
 
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
@@ -53,7 +53,6 @@ function Footer({ onCancel, busy, disabled, children }: { onCancel: () => void; 
 }
 
 export function CreateAgentForm({ onSubmit, onCancel }: { onSubmit: (v: CreateAgentPayload) => Promise<unknown>; onCancel: () => void }) {
-  const [visible, setVisible] = useState(false);
   const {
     register,
     handleSubmit,
@@ -83,21 +82,8 @@ export function CreateAgentForm({ onSubmit, onCancel }: { onSubmit: (v: CreateAg
       <Field label="Email" error={errors.email?.message} hint="Il sert d'identifiant de connexion.">
         {(p) => <Input {...p} {...register("email")} type="email" inputMode="email" autoComplete="off" />}
       </Field>
-      <Field label="Mot de passe" error={errors.password?.message} hint="10 caractères au moins. Remettez-le à la personne en main propre.">
-        {(p) => (
-          <div className="relative">
-            <Input {...p} {...register("password")} type={visible ? "text" : "password"} autoComplete="new-password" className="pr-11" />
-            <button
-              type="button"
-              onClick={() => setVisible((v) => !v)}
-              aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-              aria-pressed={visible}
-              className="absolute top-1/2 right-0.5 grid size-9 -translate-y-1/2 place-items-center rounded-control text-ink-soft hover:text-ink"
-            >
-              {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-            </button>
-          </div>
-        )}
+      <Field label="Mot de passe" error={errors.password?.message} hint="10 caractères au moins, pas seulement des chiffres.">
+        {(p) => <PasswordInput {...p} {...register("password")} autoComplete="new-password" />}
       </Field>
       <Field label="Rôle" error={errors.role?.message} hint="Un administrateur voit tous les clients et gère les comptes. Un agent ne voit que ses clients.">
         {(p) => (
@@ -146,6 +132,35 @@ export function EditAgentForm({ agent, onSubmit, onCancel }: { agent: Agent; onS
       </Field>
       <Footer onCancel={onCancel} busy={isSubmitting} disabled={!isDirty}>
         Enregistrer
+      </Footer>
+    </form>
+  );
+}
+
+export function ResetPasswordForm({ onSubmit, onCancel }: { onSubmit: (password: string) => Promise<unknown>; onCancel: () => void }) {
+  const {
+    register,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<z.infer<typeof passwordSchema>>({ resolver: zodResolver(passwordSchema), defaultValues: { password: "" } });
+
+  const submit = handleSubmit(async (values) => {
+    try {
+      await onSubmit(values.password);
+    } catch (error) {
+      applyServerErrors(error, ["password"], setError);
+    }
+  });
+
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {errors.root && <InlineNotice tone="danger">{errors.root.message}</InlineNotice>}
+      <Field label="Nouveau mot de passe" error={errors.password?.message} hint="10 caractères au moins, pas seulement des chiffres.">
+        {(p) => <PasswordInput {...p} {...register("password")} data-autofocus autoComplete="new-password" />}
+      </Field>
+      <Footer onCancel={onCancel} busy={isSubmitting}>
+        Remplacer le mot de passe
       </Footer>
     </form>
   );

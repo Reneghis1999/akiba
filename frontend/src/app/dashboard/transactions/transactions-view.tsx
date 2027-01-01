@@ -94,7 +94,7 @@ export function TransactionsView() {
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-5 flex flex-wrap items-center gap-2">
         <SearchInput className="min-w-60 flex-1 max-md:basis-full" label="Rechercher une transaction" placeholder="Référence, nom ou téléphone" value={search} onChange={setSearch} busy={!!search && transactions.isPlaceholderData} />
         <Segmented
           label="Type d'opération"
@@ -129,7 +129,7 @@ export function TransactionsView() {
           <option value="custom">Dates au choix</option>
         </Select>
         {clientId ? (
-          <span className="inline-flex h-10 items-center gap-2 rounded-control bg-royal-wash pr-1 pl-3 font-medium text-royal-deep max-md:h-11">
+          <span className="inline-flex h-10 items-center gap-2 rounded-control bg-royal-wash pr-1 pl-3 font-medium text-royal-deep max-lg:h-11">
             {client.data?.full_name ?? "Client choisi"}
             <button type="button" onClick={() => set({ client: null, page: null })} aria-label="Retirer le filtre client" className="grid size-8 place-items-center rounded-control hover:bg-royal/10">
               <X className="size-4" aria-hidden />
@@ -162,11 +162,11 @@ export function TransactionsView() {
       {reversed ? (
         <InlineNotice tone="warning">La date de fin précède la date de début. Corrigez la période pour voir les transactions.</InlineNotice>
       ) : (
-        <div className="rounded-panel border border-line bg-paper">
+        <div className="border-t-2 border-ink">
           {transactions.isPending ? (
             <SkeletonRows rows={10} />
           ) : transactions.isError ? (
-            <ErrorState className="m-4" error={transactions.error} onRetry={() => transactions.refetch()} />
+            <ErrorState className="mt-4" error={transactions.error} onRetry={() => transactions.refetch()} />
           ) : transactions.data.results.length === 0 ? (
             filtered ? (
               <EmptyState

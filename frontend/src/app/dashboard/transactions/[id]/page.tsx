@@ -9,7 +9,7 @@ import { TypeMark } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { DataList } from "@/components/ui/data-list";
 import { Equation, operationTerms } from "@/components/ui/equation";
-import { PageHeader, Panel, textLink } from "@/components/ui/page-header";
+import { PageHeader, textLink } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { useTransaction } from "@/hooks/queries";
@@ -50,10 +50,10 @@ export default function TransactionPage({ params }: { params: Promise<{ id: stri
           </ButtonLink>
         }
       />
-      <section aria-label="Effet sur le solde" className="rounded-panel border border-line-strong bg-paper px-4 py-5 md:px-6">
+      <section aria-label="Effet sur le solde" className="border-y-2 border-ink">
         <Equation terms={operationTerms(t)} />
       </section>
-      <Panel className="mt-6" bodyClassName="px-4 py-1 md:px-6">
+      <div className="mt-4">
         <DataList
           items={[
             { label: "Référence", value: t.reference, mono: true },
@@ -71,7 +71,7 @@ export default function TransactionPage({ params }: { params: Promise<{ id: stri
             { label: "Wallet", value: t.wallet, mono: true },
           ]}
         />
-      </Panel>
+      </div>
       <p className="mt-4 text-[13px] text-ink-soft">Une transaction enregistrée est définitive. Pour corriger une erreur, passez une opération inverse.</p>
     </div>
   );

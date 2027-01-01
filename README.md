@@ -165,8 +165,16 @@ Au démarrage, via `AKIBA_ADMIN_EMAIL` et `AKIBA_ADMIN_PASSWORD` (idempotent), o
 docker compose exec backend python manage.py createsuperuser
 ```
 
-Les agents sont ensuite créés depuis l'interface (*Agents → Nouvel agent*) ou par
-`POST /api/v1/users/`.
+## Comptes des agents
+
+L'administrateur ouvre *Agents → Nouvel agent*, saisit le nom, l'email et un mot de passe, puis remet
+à la personne les accès affichés (adresse, email, mot de passe). L'agent se connecte sur la même
+adresse et travaille aussitôt : clients, dépôts, retraits, documents. Il ne voit que ses clients et
+n'a pas accès aux comptes.
+
+* **Mot de passe oublié** : *Agents → la personne → Nouveau mot de passe*. L'ancien cesse de
+  fonctionner et ses sessions ouvertes sont fermées.
+* **Départ** : *Désactiver*. L'accès est coupé aussitôt, l'historique reste à son nom.
 
 ## API
 
@@ -181,6 +189,7 @@ schéma OpenAPI brut : `/api/schema/`. Santé : `/api/health/`.
 | GET, PATCH | `users/{id}/` | ADMIN |
 | GET | `users/{id}/activity/` | ADMIN |
 | POST | `users/{id}/activate/` · `users/{id}/deactivate/` | ADMIN |
+| POST | `users/{id}/password/` (nouveau mot de passe, ferme ses sessions) | ADMIN |
 | GET, POST | `clients/` | connecté (périmètre) |
 | GET, PATCH | `clients/{id}/` | connecté (périmètre) |
 | GET | `clients/{id}/wallet/` · `wallets/` · `wallets/{id}/` | connecté (périmètre) |

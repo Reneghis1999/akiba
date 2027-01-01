@@ -33,15 +33,15 @@ export function DocumentsView() {
   return (
     <>
       <PageHeader title="Documents" crumbs={[{ label: "Documents" }]} description="Reçus des opérations enregistrées et relevés de compte des clients." />
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <Panel title="Reçus" aside="Un reçu par transaction" bodyClassName="p-0" className="max-xl:order-2">
-          <div className="border-b border-line p-3">
+      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <Panel title="Reçus" aside="Un reçu par transaction" className="max-xl:order-2">
+          <div className="py-3">
             <SearchInput label="Rechercher un reçu" placeholder="Référence, nom ou téléphone" value={search} onChange={setSearch} busy={!!search && receipts.isPlaceholderData} />
           </div>
           {receipts.isPending ? (
             <SkeletonRows rows={8} />
           ) : receipts.isError ? (
-            <ErrorState className="m-4" error={receipts.error} onRetry={() => receipts.refetch()} />
+            <ErrorState className="mt-4" error={receipts.error} onRetry={() => receipts.refetch()} />
           ) : receipts.data.results.length === 0 ? (
             <EmptyState title={urlSearch ? "Aucun reçu ne correspond" : "Aucun reçu"} description={urlSearch ? "Vérifiez la référence ou cherchez par nom." : "Un reçu est disponible dès qu'une opération est enregistrée."} />
           ) : (
@@ -52,8 +52,8 @@ export function DocumentsView() {
           )}
         </Panel>
 
-        <Panel title="Établir un relevé" className="self-start" bodyClassName="p-3">
-          <p className="mb-3 px-1 text-ink-soft">Choisissez le client, puis la période.</p>
+        <Panel title="Établir un relevé" className="self-start" bodyClassName="pt-3">
+          <p className="mb-3 text-ink-soft">Choisissez le client, puis la période.</p>
           <ClientPicker onSelect={(c) => router.push(`/dashboard/clients/${c.id}/statement`)} listClassName="max-h-[420px]" />
         </Panel>
       </div>

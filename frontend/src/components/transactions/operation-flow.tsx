@@ -24,10 +24,12 @@ const PRESETS = ["5 000", "10 000", "25 000", "50 000", "100 000"];
 /** A second Enter pressed by reflex must not confirm a recap nobody has read. */
 const CONFIRM_DELAY_MS = 500;
 
-const TYPES: { value: TransactionType; label: string; icon: typeof ArrowUpRight; on: string }[] = [
-  { value: "DEPOSIT", label: "Dépôt", icon: ArrowDownLeft, on: "border-royal bg-royal text-paper" },
-  { value: "WITHDRAWAL", label: "Retrait", icon: ArrowUpRight, on: "border-brass bg-brass text-paper" },
+/** The whole work area takes the colour of the operation: nobody confirms a withdrawal believing it is a deposit. */
+const TYPES: { value: TransactionType; label: string; icon: typeof ArrowUpRight; tab: string; chip: string }[] = [
+  { value: "DEPOSIT", label: "Dépôt", icon: ArrowDownLeft, tab: "bg-royal-wash text-royal-deep", chip: "bg-royal text-paper" },
+  { value: "WITHDRAWAL", label: "Retrait", icon: ArrowUpRight, tab: "bg-brass-wash text-brass-deep", chip: "bg-brass text-paper" },
 ];
+const areaClass = (type: TransactionType) => cn("p-4 md:p-6", type === "DEPOSIT" ? "bg-royal-wash" : "bg-brass-wash");
 
 /**
  * Amount, recap, confirmation, result.
@@ -145,7 +147,7 @@ export function OperationFlow({
 
   if (result) {
     return (
-      <div>
+      <div className={cn(areaClass(result.transaction_type), "rounded-panel")}>
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-control bg-success text-paper">
             <Check className="size-6" aria-hidden />
@@ -159,9 +161,9 @@ export function OperationFlow({
             </p>
           </div>
         </div>
-        <Equation terms={operationTerms(result)} className="mt-6 border-y border-line-strong py-5" />
-        <DataList className="mt-1" items={[{ label: "Référence", value: result.reference, mono: true }]} />
-        <div className="mt-5 flex flex-wrap gap-2">
+        <Equation terms={operationTerms(result)} className="mt-5 rounded-control bg-paper p-1" />
+        <DataList className="mt-1 px-1" items={[{ label: "Référence", value: result.reference, mono: true }]} />
+        <div className="mt-4 flex flex-wrap gap-2">
           {onNext && (
             <Button size="lg" onClick={onNext.run} className="max-sm:w-full">
               {onNext.label}
@@ -174,12 +176,13 @@ export function OperationFlow({
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
             variant="ghost"
+            className="hover:bg-paper"
             loading={receipt.isPending}
             onClick={() => receipt.mutate(result.id, { onError: (e) => notify({ tone: "error", title: "Reçu non téléchargé", description: e.message }) })}
           >
             {!receipt.isPending && <FileDown className="size-4" aria-hidden />} Télécharger le reçu
           </Button>
-          <ButtonLink href={`/dashboard/documents/receipts/${result.id}`} variant="ghost">
+          <ButtonLink href={`/dashboard/documents/receipts/${result.id}`} variant="ghost" className="hover:bg-paper">
             Voir et imprimer le reçu
           </ButtonLink>
         </div>
@@ -189,12 +192,12 @@ export function OperationFlow({
 
   if (recap) {
     return (
-      <div data-operation-locked={perform.isPending || failure !== null || undefined}>
+      <div className={cn(areaClass(type), "rounded-panel")} data-operation-locked={perform.isPending || failure !== null || undefined}>
         <h2 className="text-[20px] leading-tight font-semibold">
           {deposit ? "Dépôt" : "Retrait"} pour {recap.client.full_name}
         </h2>
         <p className="mt-1 text-ink-soft">{deposit ? "Recomptez les espèces reçues avant de confirmer." : "Vérifiez la pièce d'identité avant de remettre les espèces."}</p>
-        <Equation terms={operationTerms(recap)} className="mt-5 border-y border-line-strong py-5" />
+        <Equation terms={operationTerms(recap)} className="mt-5 rounded-control bg-paper p-1" />
         <p className="mt-4 text-[13px] text-ink-soft">Une opération confirmée est définitive : elle ne peut être ni modifiée ni supprimée.</p>
         {failure !== null && (
           <div className="mt-4 flex flex-col gap-2">
@@ -224,7 +227,7 @@ export function OperationFlow({
 
   return (
     <form onSubmit={review} noValidate>
-      <div role="radiogroup" aria-label="Opération" className="grid grid-cols-2 gap-2">
+      <div role="radiogroup" aria-label="Opération" className="flex gap-1">
         {TYPES.map((t) => {
           const Icon = t.icon;
           const on = type === t.value;
@@ -239,66 +242,71 @@ export function OperationFlow({
                 setRefusal(null);
                 amountRef.current?.focus();
               }}
-              className={cn("flex h-12 items-center justify-center gap-2 rounded-control border text-[16px] font-medium transition-colors", on ? t.on : "border-control bg-paper hover:bg-muted")}
+              className={cn("flex h-12 items-center justify-center gap-2.5 rounded-t-panel px-5 text-[16px] font-medium max-sm:flex-1", on ? t.tab : "text-ink-soft hover:bg-rail hover:text-ink")}
             >
-              <Icon className="size-5" aria-hidden /> {t.label}
+              <span className={cn("grid size-6 place-items-center rounded-control", on ? t.chip : "bg-muted")}>
+                <Icon className="size-4" aria-hidden />
+              </span>
+              {t.label}
             </button>
           );
         })}
       </div>
 
-      <div className="mt-5 flex items-baseline justify-between gap-4">
-        <label htmlFor={amountId} className="font-medium">
-          Montant du {noun}
-        </label>
-        <span className="flex items-baseline gap-1.5 text-[13px] text-ink-soft">
-          Solde
-          {wallet.data ? <Figure value={wallet.data.balance} className="text-[16px] text-ink" /> : wallet.isError ? " indisponible" : <Skeleton className="inline-block h-4 w-20" />}
-        </span>
-      </div>
-      <AmountInput
-        ref={amountRef}
-        id={amountId}
-        value={raw}
-        onChange={(v) => {
-          setRaw(v);
-          setRefusal(null);
-        }}
-        invalid={!!refusal}
-        aria-describedby={`${amountId}-message`}
-        className="mt-1.5"
-      />
-      <div id={`${amountId}-message`} role={refusal ? "alert" : undefined} className="mt-1.5 min-h-5 text-danger">
-        {refusal}
-      </div>
-      <div className="mt-1 flex flex-wrap gap-1.5" aria-label="Montants fréquents" role="group">
-        {PRESETS.map((p) => (
-          <button
-            key={p}
-            type="button"
-            onClick={() => {
-              setRaw(p.replace(" ", "\u00a0"));
-              setRefusal(null);
-              amountRef.current?.focus();
-            }}
-            className="tabular h-8 rounded-control border border-line-strong bg-paper px-2.5 text-[13px] hover:bg-muted max-md:h-10"
-          >
-            {p}
-          </button>
-        ))}
-      </div>
+      <div className={cn(areaClass(type), "rounded-b-panel sm:rounded-tr-panel", !deposit && "sm:rounded-tl-panel")}>
+        <div className="flex items-baseline justify-between gap-4">
+          <label htmlFor={amountId} className="font-medium">
+            Montant du {noun}
+          </label>
+          <span className="flex items-baseline gap-1.5 text-[13px] text-ink-soft">
+            Solde
+            {wallet.data ? <Figure value={wallet.data.balance} className="text-[16px] text-ink" /> : wallet.isError ? " indisponible" : <Skeleton className="inline-block h-4 w-20" />}
+          </span>
+        </div>
+        <AmountInput
+          ref={amountRef}
+          id={amountId}
+          value={raw}
+          onChange={(v) => {
+            setRaw(v);
+            setRefusal(null);
+          }}
+          invalid={!!refusal}
+          aria-describedby={`${amountId}-message`}
+          className="mt-1.5"
+        />
+        <div id={`${amountId}-message`} role={refusal ? "alert" : undefined} className="mt-1.5 min-h-5 text-danger">
+          {refusal}
+        </div>
+        <div className="mt-1 flex flex-wrap gap-1.5" aria-label="Montants fréquents" role="group">
+          {PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => {
+                setRaw(p.replace(" ", "\u00a0"));
+                setRefusal(null);
+                amountRef.current?.focus();
+              }}
+              className="tabular h-9 rounded-control border border-control bg-paper px-3 text-[13px] hover:bg-canvas max-lg:h-11"
+            >
+              {p}
+            </button>
+          ))}
+        </div>
 
-      {failure !== null && <ErrorState className="mt-4" compact error={failure} />}
+        {failure !== null && <ErrorState className="mt-4" compact error={failure} />}
 
-      <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
-        {onCancel && (
-          <Button variant="outline" size="lg" onClick={onCancel}>
-            Annuler
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row">
+          {onCancel && (
+            <Button variant="outline" size="lg" onClick={onCancel}>
+              Annuler
+            </Button>
+          )}
+          <Button type="submit" size="lg" variant={deposit ? "primary" : "withdrawal"} className="sm:flex-1" loading={preview.isPending}>
+            Vérifier avant de confirmer
           </Button>
-        )}
-        <Button type="submit" size="lg" className="sm:flex-1" loading={preview.isPending}>
-          Vérifier avant de confirmer
-        </Button>
+        </div>
       </div>
     </form>
   );

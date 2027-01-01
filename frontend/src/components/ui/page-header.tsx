@@ -1,9 +1,6 @@
-"use client";
-
-import { createContext, useContext } from "react";
-import { createPortal } from "react-dom";
+import { Fragment } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
@@ -12,42 +9,30 @@ export interface Crumb {
   href?: string;
 }
 
-/** Place reserved in the top bar where the current page writes its breadcrumb trail. */
-const CrumbSlot = createContext<HTMLElement | null>(null);
-export const CrumbSlotProvider = CrumbSlot.Provider;
-
-export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  const parent = items.filter((c) => c.href).at(-1);
+/** Way back to the parent screens. The current one is not repeated: its title follows immediately. */
+function Breadcrumbs({ items }: { items: Crumb[] }) {
+  const parents = items.filter((c) => c.href);
+  if (!parents.length) return null;
   return (
-    <nav aria-label="Fil d'Ariane" className="min-w-0 text-[13px]">
-      <ol className="hidden items-center gap-1.5 md:flex">
-        {items.map((c, i) => (
-          <li key={`${c.label}-${i}`} className="flex min-w-0 items-center gap-1.5 last:shrink">
-            {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-ink-soft" aria-hidden />}
-            {c.href ? (
-              <Link href={c.href} className="whitespace-nowrap text-ink-soft underline-offset-4 hover:text-ink hover:underline">
-                {c.label}
-              </Link>
-            ) : (
-              <span aria-current="page" className="truncate font-medium text-ink">
-                {c.label}
-              </span>
-            )}
-          </li>
-        ))}
-      </ol>
-      {parent ? (
-        <Link href={parent.href!} className="flex h-11 items-center gap-1 text-[14px] font-medium text-royal md:hidden">
-          <ChevronLeft className="size-4" aria-hidden /> {parent.label}
-        </Link>
-      ) : (
-        <span className="text-[14px] font-medium md:hidden">{items.at(-1)?.label}</span>
-      )}
+    <nav aria-label="Fil d'Ariane" className="-mt-2 mb-1 flex min-h-11 items-center gap-1.5 lg:-mt-1 lg:min-h-7">
+      <ChevronLeft className="-ml-1 size-4 shrink-0 text-royal" aria-hidden />
+      {parents.map((c, i) => (
+        <Fragment key={c.href}>
+          {i > 0 && (
+            <span aria-hidden className="text-ink-soft">
+              /
+            </span>
+          )}
+          <Link href={c.href!} className={cn(textLink, "truncate max-lg:py-3")}>
+            {c.label}
+          </Link>
+        </Fragment>
+      ))}
     </nav>
   );
 }
 
-/** Title row of a screen. The trail goes to the top bar, so the page starts with its own content. */
+/** Title row of a screen: where we are, then what can be done here. */
 export function PageHeader({
   title,
   description,
@@ -61,20 +46,21 @@ export function PageHeader({
   crumbs?: Crumb[];
   className?: string;
 }) {
-  const slot = useContext(CrumbSlot);
   return (
-    <header className={cn("mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between", className)}>
-      {crumbs && slot && createPortal(<Breadcrumbs items={crumbs} />, slot)}
-      <div className="min-w-0">
-        <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-ink md:text-[28px]">{title}</h1>
-        {description && <div className="mt-1 max-w-3xl text-ink-soft">{description}</div>}
+    <header className={cn("mb-6", className)}>
+      {crumbs && <Breadcrumbs items={crumbs} />}
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[24px] leading-tight font-semibold tracking-[-0.01em] text-ink md:text-[28px]">{title}</h1>
+          {description && <div className="mt-1 max-w-3xl text-ink-soft">{description}</div>}
+        </div>
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:shrink max-sm:*:flex-1">{actions}</div>}
       </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2 max-sm:w-full max-sm:shrink max-sm:*:flex-1">{actions}</div>}
     </header>
   );
 }
 
-/** White surface with an optional header row: tables, forms, ledgers. */
+/** Section of the register: a title sitting on an ink rule, then its content straight on the page. */
 export function Panel({
   title,
   aside,
@@ -89,14 +75,14 @@ export function Panel({
   bodyClassName?: string;
 }) {
   return (
-    <section className={cn("min-w-0 rounded-panel border border-line bg-paper", className)}>
+    <section className={cn("min-w-0", className)}>
       {title && (
-        <div className="flex min-h-12 items-center justify-between gap-4 border-b border-line px-4 py-2">
-          <h2 className="text-[16px] font-semibold text-ink">{title}</h2>
-          {aside && <div className="text-[13px] text-ink-soft">{aside}</div>}
+        <div className="flex min-h-9 items-end justify-between gap-4 pb-2">
+          <h2 className="text-[16px] leading-snug font-semibold text-ink">{title}</h2>
+          {aside && <div className="text-[13px] text-ink-soft max-lg:[&_a]:-my-3.5 max-lg:[&_a]:inline-block max-lg:[&_a]:py-3.5">{aside}</div>}
         </div>
       )}
-      <div className={cn("p-4", bodyClassName)}>{children}</div>
+      <div className={cn("border-t-2 border-ink", bodyClassName)}>{children}</div>
     </section>
   );
 }

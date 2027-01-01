@@ -102,10 +102,11 @@ prenez un plan payant et gardez aussi vos propres copies. L'adresse directe
 docker run --rm postgres:18-alpine pg_dump "$DATABASE_URL_UNPOOLED" -Fc > akiba-$(date +%F).dump
 ```
 
-Changer un mot de passe oublié, depuis un poste qui a le dépôt et Docker :
+Un agent a oublié son mot de passe : *Agents → la personne → Nouveau mot de passe*, dans
+l'interface. Pour le seul administrateur, depuis un poste qui a le dépôt et Docker :
 
 ```bash
-DATABASE_URL="$DATABASE_URL_UNPOOLED" docker compose run --rm --no-deps --entrypoint python -e DATABASE_URL backend manage.py changepassword agent@example.com
+DATABASE_URL="$DATABASE_URL_UNPOOLED" docker compose run --rm --no-deps --entrypoint python -e DATABASE_URL backend manage.py changepassword admin@example.com
 ```
 
 ## Essayer en local

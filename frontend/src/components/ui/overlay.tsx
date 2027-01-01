@@ -125,12 +125,12 @@ export function Dialog({ open, onClose, title, description, children, footer, cl
   );
 }
 
-export function Drawer({ open, onClose, title, children, side = "left", className }: OverlayProps & { side?: "left" | "right" }) {
+/** Side sheet wearing the cover: it holds the navigation on phones and tablets. */
+export function Drawer({ open, onClose, title, children, footer }: Pick<OverlayProps, "open" | "onClose" | "title" | "children" | "footer">) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   useOverlayBehaviour(open, onClose, panel);
   if (typeof document === "undefined") return null;
-  const from = side === "right" ? "100%" : "-100%";
 
   return createPortal(
     <AnimatePresence>
@@ -143,21 +143,22 @@ export function Drawer({ open, onClose, title, children, side = "left", classNam
             aria-modal="true"
             aria-labelledby={titleId}
             tabIndex={-1}
-            className={cn("absolute top-0 flex h-full w-[min(86%,320px)] flex-col bg-rail outline-none", side === "right" ? "right-0" : "left-0", className)}
-            initial={{ x: from }}
+            className="on-royal absolute inset-y-0 left-0 flex w-[min(86%,320px)] flex-col bg-royal text-paper outline-none"
+            initial={{ x: "-100%" }}
             animate={{ x: 0 }}
-            exit={{ x: from }}
+            exit={{ x: "-100%" }}
             transition={{ duration: 0.2, ease: [0.2, 0.8, 0.2, 1] }}
           >
-            <div className="flex h-14 shrink-0 items-center justify-between border-b border-line-strong pr-2 pl-4">
+            <div className="flex h-14 shrink-0 items-center justify-between pr-2 pl-6">
               <h2 id={titleId} className="text-[16px] font-semibold">
                 {title}
               </h2>
-              <IconButton label="Fermer" onClick={onClose}>
+              <IconButton label="Fermer" onClick={onClose} className="text-sky hover:bg-royal-deep hover:text-paper">
                 <X className="size-5" aria-hidden />
               </IconButton>
             </div>
             <div className="scroll-thin flex-1 overflow-y-auto">{children}</div>
+            {footer}
           </motion.div>
         </div>
       )}

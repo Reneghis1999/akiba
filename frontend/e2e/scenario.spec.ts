@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 import { ADMIN, amount, createAgent, createClient, login, logout } from "./helpers";
 
-test("the whole counter day, from the administrator to the refused withdrawal", async ({ page }) => {
+test("the whole counter day, from the administrator to the refused withdrawal", async ({ page, browser }) => {
   test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required");
   let agent!: Awaited<ReturnType<typeof createAgent>>;
   let client!: Awaited<ReturnType<typeof createClient>>;
@@ -147,5 +147,36 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await logout(page);
     await page.goto("/dashboard/clients");
     await expect(page).toHaveURL(/\/login/);
+  });
+
+  await test.step("ADMIN gives the agent a new password: the session left open elsewhere stops at once", async () => {
+    const elsewhere = await browser.newContext();
+    const other = await elsewhere.newPage();
+    await login(other, agent);
+
+    await login(page, ADMIN);
+    await page.goto(`/dashboard/agents?q=${encodeURIComponent(agent.email)}`);
+    await page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first().click();
+    await page.getByRole("button", { name: "Nouveau mot de passe" }).click();
+    const dialog = page.getByRole("dialog");
+    const renewed = `Nouveau-${agent.password}`;
+    await dialog.getByLabel("Nouveau mot de passe").fill(renewed);
+    await dialog.getByRole("button", { name: "Remplacer le mot de passe" }).click();
+    await expect(dialog).toContainText(renewed);
+    await dialog.getByRole("button", { name: "Terminé" }).click();
+    await logout(page);
+
+    await other.goto("/dashboard/clients");
+    await expect(other).toHaveURL(/\/login/);
+    await elsewhere.close();
+
+    await page.getByLabel("Email").fill(agent.email);
+    await page.getByLabel("Mot de passe", { exact: true }).fill(agent.password);
+    await page.getByRole("button", { name: "Se connecter" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Email ou mot de passe incorrect" })).toBeVisible();
+
+    await login(page, { email: agent.email, password: renewed });
+    await page.goto(`/dashboard/clients/${client.id}`);
+    await expect(wallet).toContainText(amount(75_000));
   });
 });

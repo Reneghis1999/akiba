@@ -26,9 +26,8 @@ function capitalise(text: string) {
 function DayEquation({ data }: { data: DashboardData }) {
   const mine = data.scope === "agent";
   return (
-    <section aria-label="Position du jour" className="on-royal rounded-panel bg-royal px-4 py-5 text-paper md:px-6 md:py-6">
+    <section aria-label="Position du jour" className="border-y-2 border-ink">
       <Equation
-        inverse
         size="lg"
         terms={[
           { label: "Ouverture du jour", value: data.today_opening_balance, note: mine ? "Vos clients" : "Tous les wallets" },
@@ -40,6 +39,8 @@ function DayEquation({ data }: { data: DashboardData }) {
     </section>
   );
 }
+
+const COLUMNS = "mt-10 grid gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,1fr)_280px]";
 
 export default function DashboardPage() {
   const user = useSession();
@@ -71,12 +72,12 @@ export default function DashboardPage() {
         <ErrorState error={error} onRetry={() => refetch()} />
       ) : isPending ? (
         <div role="status" aria-label="Chargement de la vue d'ensemble">
-          <Skeleton className="h-[130px] w-full" />
-          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
-            <Panel title="Dernières opérations" bodyClassName="p-0">
+          <Skeleton className="h-[136px] w-full" />
+          <div className={COLUMNS}>
+            <Panel title="Dernières opérations">
               <SkeletonRows rows={8} />
             </Panel>
-            <Panel title="Registre" bodyClassName="p-0">
+            <Panel title="Registre">
               <SkeletonRows rows={5} />
             </Panel>
           </div>
@@ -85,8 +86,8 @@ export default function DashboardPage() {
         <>
           <DayEquation data={data} />
 
-          <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
-            <div className="flex min-w-0 flex-col gap-6">
+          <div className={COLUMNS}>
+            <div className="flex min-w-0 flex-col gap-10">
               <Panel
                 title="Dernières opérations"
                 aside={
@@ -94,7 +95,7 @@ export default function DashboardPage() {
                     Toutes les transactions
                   </Link>
                 }
-                bodyClassName="p-0"
+               
               >
                 {data.recent_transactions.length === 0 ? (
                   <EmptyState title="Aucune opération enregistrée" description="Les dépôts et les retraits apparaîtront ici dès le premier passage au guichet." />
@@ -103,13 +104,13 @@ export default function DashboardPage() {
                 )}
               </Panel>
 
-              <Panel title="Dépôts et retraits, 14 derniers jours">
-                {hasActivity(data.daily_activity) ? <ActivityChart data={data.daily_activity} /> : <EmptyState className="px-0 py-4" title="Aucun mouvement sur cette période" />}
+              <Panel title="Dépôts et retraits, 14 derniers jours" bodyClassName="pt-4">
+                {hasActivity(data.daily_activity) ? <ActivityChart data={data.daily_activity} /> : <EmptyState className="py-2" title="Aucun mouvement sur cette période" />}
               </Panel>
             </div>
 
-            <div className="grid content-start gap-6 md:max-xl:grid-cols-2">
-              <Panel title="Registre" bodyClassName="px-4 py-1">
+            <div className="grid content-start gap-10 md:max-xl:grid-cols-2">
+              <Panel title="Registre">
                 <DataList
                   className="tabular"
                   items={[
@@ -130,7 +131,7 @@ export default function DashboardPage() {
                     Tous
                   </Link>
                 }
-                bodyClassName="p-0"
+               
               >
                 {data.recent_clients.length === 0 ? (
                   <EmptyState title="Aucun client" description="Créez une première fiche : son wallet s'ouvre automatiquement." />
@@ -138,9 +139,9 @@ export default function DashboardPage() {
                   <ul className="divide-y divide-line">
                     {data.recent_clients.map((c) => (
                       <li key={c.id}>
-                        <Link href={`/dashboard/clients/${c.id}`} className="flex min-h-14 items-center justify-between gap-3 px-4 py-2 hover:bg-canvas">
+                        <Link href={`/dashboard/clients/${c.id}`} className="group flex min-h-13 items-center justify-between gap-3 py-2">
                           <span className="min-w-0">
-                            <span className="block truncate font-medium">{c.full_name}</span>
+                            <span className="block truncate font-medium underline-offset-4 group-hover:underline">{c.full_name}</span>
                             <span className="block text-[13px] text-ink-soft">Inscrit le {formatDate(c.created_at)}</span>
                           </span>
                           <span className="tabular text-[13px] whitespace-nowrap">{formatAmount(c.wallet.balance)}</span>

@@ -10,7 +10,7 @@ import { TransactionTable } from "@/components/transactions/transaction-table";
 import { Figure } from "@/components/ui/amount";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { PageHeader, textLink } from "@/components/ui/page-header";
+import { PageHeader, Panel, textLink } from "@/components/ui/page-header";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useClient, useClientsById, useTransactions, useWallet } from "@/hooks/queries";
@@ -27,8 +27,8 @@ function isTyping(target: EventTarget | null) {
   return !!el?.closest("input,textarea,select,[contenteditable]");
 }
 
-function Key({ children }: { children: React.ReactNode }) {
-  return <kbd className="inline-grid h-6 min-w-6 place-items-center rounded-control border border-line-strong bg-paper px-1.5 font-sans text-[13px] font-medium text-ink">{children}</kbd>;
+function Key({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <kbd className={cn("inline-grid h-6 min-w-6 place-items-center rounded-control border border-control px-1.5 font-sans text-[13px] font-medium", className)}>{children}</kbd>;
 }
 
 const SHORTCUTS: [string, string][] = [
@@ -50,7 +50,7 @@ function Workspace({ client, operation, onOperation, onLeave }: { client: Client
         <ArrowLeft className="size-4" aria-hidden /> Changer de client
       </button>
 
-      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3 border-b border-line-strong pb-5">
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3 border-y-2 border-ink py-4">
         <div className="min-w-0">
           <h2 className="flex flex-wrap items-center gap-x-3 text-[24px] leading-tight font-semibold md:text-[28px]">
             {client.full_name}
@@ -73,44 +73,44 @@ function Workspace({ client, operation, onOperation, onLeave }: { client: Client
         {!client.is_active ? (
           <InactiveClientNotice />
         ) : operation ? (
-          <div className="rounded-panel border border-line-strong bg-paper p-4 md:p-6">
-            <OperationFlow
-              key={`${client.id}-${operation}`}
-              client={client}
-              initialType={operation}
-              onCancel={() => onOperation(null)}
-              onNext={{ label: "Client suivant", run: onLeave }}
-            />
-          </div>
+          <OperationFlow
+            key={`${client.id}-${operation}`}
+            client={client}
+            initialType={operation}
+            onCancel={() => onOperation(null)}
+            onNext={{ label: "Client suivant", run: onLeave }}
+          />
         ) : (
           <div className="grid grid-cols-2 gap-3">
             <Button size="lg" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("DEPOSIT")} aria-keyshortcuts="D">
-              <ArrowDownLeft className="size-6" aria-hidden /> Dépôt
+              <ArrowDownLeft className="size-6" aria-hidden /> Dépôt <Key className="ml-auto border-white/50 max-lg:hidden">D</Key>
             </Button>
             <Button size="lg" variant="withdrawal" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("WITHDRAWAL")} aria-keyshortcuts="R">
-              <ArrowUpRight className="size-6" aria-hidden /> Retrait
+              <ArrowUpRight className="size-6" aria-hidden /> Retrait <Key className="ml-auto border-white/50 max-lg:hidden">R</Key>
             </Button>
           </div>
         )}
       </div>
 
-      <section className="mt-6 rounded-panel border border-line bg-paper">
-        <div className="flex min-h-12 items-center justify-between gap-4 border-b border-line px-4">
-          <h3 className="text-[16px] font-semibold">Dernières opérations</h3>
+      <Panel
+        className="mt-8"
+        title="Dernières opérations"
+        aside={
           <Link href={`/dashboard/transactions?client=${client.id}`} className={textLink}>
             Tout l&apos;historique
           </Link>
-        </div>
+        }
+      >
         {history.isPending ? (
           <SkeletonRows rows={3} />
         ) : history.isError ? (
-          <ErrorState className="m-4" compact error={history.error} onRetry={() => history.refetch()} />
+          <ErrorState className="mt-4" compact error={history.error} onRetry={() => history.refetch()} />
         ) : history.data.results.length === 0 ? (
           <EmptyState title="Aucune opération" description="Le premier dépôt apparaîtra ici." />
         ) : (
           <TransactionTable rows={history.data.results} showClient={false} showReference={false} dimmed={history.isPlaceholderData} />
         )}
-      </section>
+      </Panel>
     </div>
   );
 }
@@ -184,14 +184,14 @@ export function ExpressView() {
           </ButtonLink>
         }
       />
-      <div className="grid gap-6 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
-        <aside className={cn("lg:sticky lg:top-20 lg:self-start", clientId && "max-lg:hidden")}>
-          <ClientPicker inputRef={searchRef} autoFocus={!clientId} onSelect={choose} selectedId={clientId} suggested={suggested} listClassName="lg:max-h-[calc(100dvh-240px)]" />
+      <div className="grid gap-8 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[340px_minmax(0,1fr)] xl:gap-10">
+        <aside className={cn("lg:sticky lg:top-8 lg:self-start", clientId && "max-lg:hidden")}>
+          <ClientPicker inputRef={searchRef} autoFocus={!clientId} onSelect={choose} selectedId={clientId} suggested={suggested} listClassName="lg:max-h-[calc(100dvh-200px)]" />
         </aside>
 
         <div className={cn("min-w-0", !clientId && "max-lg:hidden")}>
           {!clientId ? (
-            <div className="rounded-panel border border-dashed border-line-strong p-6">
+            <div className="border-t-2 border-ink pt-5">
               <h2 className="text-[20px] font-semibold">Choisissez un client</h2>
               <p className="mt-1 max-w-md text-ink-soft">Son solde, ses dernières opérations et les boutons de dépôt et de retrait s&apos;affichent ici.</p>
               <dl className="mt-6 grid max-w-md grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">

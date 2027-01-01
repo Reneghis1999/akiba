@@ -54,7 +54,7 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
           </span>
           <span className="tabular text-ink-soft">{plural(day.count, "opération")}</span>
         </span>
-        <button type="button" onClick={() => setTable((t) => !t)} aria-pressed={table} className="text-[13px] font-medium text-royal underline-offset-4 hover:underline">
+        <button type="button" onClick={() => setTable((t) => !t)} aria-pressed={table} className="text-[13px] font-medium text-royal underline-offset-4 hover:underline max-lg:-my-3 max-lg:py-3">
           {table ? "Voir le graphique" : "Voir les chiffres"}
         </button>
       </figcaption>
@@ -65,17 +65,21 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
             <thead>
               <tr>
                 <Th>Jour</Th>
-                <Th right>Dépôts</Th>
-                <Th right>Retraits</Th>
+                <Th right movement="deposit">
+                  Dépôts
+                </Th>
+                <Th right movement="withdrawal">
+                  Retraits
+                </Th>
                 <Th right>Opérations</Th>
               </tr>
             </thead>
             <tbody>
               {[...data].reverse().map((d) => (
-                <tr key={d.date} className="group">
+                <tr key={d.date}>
                   <Td className="h-9 whitespace-nowrap">{shortDay(d.date)}</Td>
-                  <Td right className="h-9 whitespace-nowrap">{formatAmount(d.deposits)}</Td>
-                  <Td right className="h-9 whitespace-nowrap">{formatAmount(d.withdrawals)}</Td>
+                  <Td right movement="deposit" className="h-9 whitespace-nowrap">{formatAmount(d.deposits)}</Td>
+                  <Td right movement="withdrawal" className="h-9 whitespace-nowrap">{formatAmount(d.withdrawals)}</Td>
                   <Td right className="h-9">{formatCount(d.count)}</Td>
                 </tr>
               ))}

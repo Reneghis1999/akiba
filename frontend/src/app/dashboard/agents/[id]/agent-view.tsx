@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Pencil } from "lucide-react";
+import { KeyRound, Pencil } from "lucide-react";
 
 import { EditAgentForm } from "@/components/agents/agent-form";
+import { ResetPasswordDialog } from "@/components/agents/reset-password-dialog";
 import { ToggleAgentDialog } from "@/components/agents/toggle-agent-dialog";
 import { ActivityChart, hasActivity } from "@/components/dashboard/activity-chart";
 import { TransactionTable } from "@/components/transactions/transaction-table";
@@ -31,6 +32,7 @@ export function AgentView({ id }: { id: string }) {
   const update = useUpdateAgent(id);
   const [editing, setEditing] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [resetting, setResetting] = useState(false);
   const root = { label: "Agents", href: "/dashboard/agents" };
 
   if (agent.isPending)
@@ -65,6 +67,11 @@ export function AgentView({ id }: { id: string }) {
               <Pencil className="size-4" aria-hidden /> Modifier
             </Button>
             {a.id !== me.id && (
+              <Button variant="outline" onClick={() => setResetting(true)}>
+                <KeyRound className="size-4" aria-hidden /> Nouveau mot de passe
+              </Button>
+            )}
+            {a.id !== me.id && (
               <Button variant={a.is_active ? "outline" : "primary"} className={a.is_active ? "text-danger" : ""} onClick={() => setToggling(true)}>
                 {a.is_active ? "Désactiver" : "Réactiver"}
               </Button>
@@ -73,9 +80,9 @@ export function AgentView({ id }: { id: string }) {
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Panel title="Dépôts et retraits, 14 derniers jours">
+      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <Panel title="Dépôts et retraits, 14 derniers jours" bodyClassName="pt-4">
             {activity.isPending ? (
               <Skeleton className="h-[260px] w-full" />
             ) : activity.isError ? (
@@ -83,13 +90,12 @@ export function AgentView({ id }: { id: string }) {
             ) : hasActivity(activity.data.daily_activity) ? (
               <ActivityChart data={activity.data.daily_activity} />
             ) : (
-              <EmptyState className="px-0 py-4" title="Aucun mouvement sur cette période" />
+              <EmptyState className="py-2" title="Aucun mouvement sur cette période" />
             )}
           </Panel>
 
           <Panel
             title="Dernières opérations"
-            bodyClassName="p-0"
             aside={
               <Link href={`/dashboard/transactions?agent=${a.id}`} className={textLink}>
                 Toutes ses transactions
@@ -99,7 +105,7 @@ export function AgentView({ id }: { id: string }) {
             {recent.isPending ? (
               <SkeletonRows rows={5} />
             ) : recent.isError ? (
-              <ErrorState className="m-4" compact error={recent.error} onRetry={() => recent.refetch()} />
+              <ErrorState className="mt-4" compact error={recent.error} onRetry={() => recent.refetch()} />
             ) : recent.data.results.length === 0 ? (
               <EmptyState title="Aucune opération" description="Cette personne n'a encore enregistré ni dépôt ni retrait." />
             ) : (
@@ -108,8 +114,8 @@ export function AgentView({ id }: { id: string }) {
           </Panel>
         </div>
 
-        <div className="grid content-start gap-6 md:max-xl:grid-cols-2">
-          <Panel title="Activité" bodyClassName="px-4 py-1">
+        <div className="grid content-start gap-10 md:max-xl:grid-cols-2">
+          <Panel title="Activité">
             {activity.data ? (
               <DataList
                 className="tabular"
@@ -130,7 +136,7 @@ export function AgentView({ id }: { id: string }) {
               <SkeletonRows rows={5} />
             )}
           </Panel>
-          <Panel title="Compte" bodyClassName="px-4 py-1">
+          <Panel title="Compte">
             <DataList
               items={[
                 { label: "Création", value: formatDate(a.created_at) },
@@ -153,6 +159,7 @@ export function AgentView({ id }: { id: string }) {
           }}
         />
       </Dialog>
+      <ResetPasswordDialog agent={a} open={resetting} onClose={() => setResetting(false)} />
       <ToggleAgentDialog agent={a} open={toggling} onClose={() => setToggling(false)} />
     </>
   );

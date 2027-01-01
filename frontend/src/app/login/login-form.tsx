@@ -5,10 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Field, Input } from "@/components/ui/field";
+import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { InlineNotice } from "@/components/ui/states";
 import { isApiError } from "@/lib/api-error";
 import { login } from "@/lib/auth";
@@ -23,7 +22,6 @@ type Values = z.infer<typeof schema>;
 export function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const [visible, setVisible] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
@@ -52,7 +50,7 @@ export function LoginForm() {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-8 flex flex-col gap-5">
+    <form onSubmit={onSubmit} noValidate className="mt-7 flex flex-col gap-5">
       {params.get("expired") && !refusal && <InlineNotice tone="warning">Votre session a expiré. Reconnectez-vous pour reprendre où vous en étiez.</InlineNotice>}
       {refusal && (
         <div role="alert">
@@ -65,27 +63,12 @@ export function LoginForm() {
       </Field>
 
       <Field label="Mot de passe" error={errors.password?.message}>
-        {(p) => (
-          <div className="relative">
-            <Input {...p} {...register("password")} type={visible ? "text" : "password"} autoComplete="current-password" className="h-12 pr-12 text-[16px]" />
-            <button
-              type="button"
-              onClick={() => setVisible((v) => !v)}
-              aria-label={visible ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-              aria-pressed={visible}
-              className="absolute top-1/2 right-1 grid size-10 -translate-y-1/2 place-items-center rounded-control text-ink-soft hover:text-ink"
-            >
-              {visible ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-            </button>
-          </div>
-        )}
+        {(p) => <PasswordInput {...p} {...register("password")} autoComplete="current-password" className="h-12 text-[16px]" />}
       </Field>
 
-      <Button type="submit" size="lg" loading={isSubmitting || leaving}>
+      <Button type="submit" size="lg" className="mt-1" loading={isSubmitting || leaving}>
         {isSubmitting || leaving ? "Connexion en cours" : "Se connecter"}
       </Button>
-
-      <p className="text-[13px] text-ink-soft">Mot de passe oublié ou compte bloqué ? Seul un administrateur peut rétablir votre accès.</p>
     </form>
   );
 }

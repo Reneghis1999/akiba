@@ -14,8 +14,8 @@ python3 .claude/skills/ui-ux-pro-max/scripts/search.py "banking financial operat
 | Sujet | Recommandation du skill | Décision AKIBA |
 |---|---|---|
 | Catégorie | *Banking / Traditional Finance* | Retenue. *Fintech / Crypto* proposait un thème OLED sombre et un vert néon : écarté, un guichet travaille en plein jour et imprime. |
-| Style | *Minimalism & Swiss Style* | Retenu : grille, filets, hiérarchie par la taille et la graisse, aucune ombre hors surcouche. |
-| Densité | *Data-Dense Dashboard*, 8/10 | Retenue : lignes de 48 px, texte de 14 px, barre latérale de 232 px, en-tête de 56 px. |
+| Style | *Minimalism & Swiss Style* | Retenu et précisé : « Le registre » (§4). Grille, filets, hiérarchie par la taille et la graisse, aucune carte. |
+| Densité | *Data-Dense Dashboard*, 8/10 | Retenue : lignes de 44 px, texte de 14 px, couverture de 232 px, aucune barre en haut sur ordinateur. |
 | Palette | `#0F172A` · `#1E3A8A` · `#A16207` | Retenue telle quelle, avec un rôle métier pour chaque couleur (§2). |
 | Typographie | *Financial Trust* : IBM Plex Sans | Retenue, dans sa version variable (axe de chasse) et avec IBM Plex Mono pour les références. |
 | Mouvement | 3/10, *Subtle* | Retenu, sans GSAP : transitions CSS de 150 ms et Motion pour les surcouches. |
@@ -33,17 +33,19 @@ daltoniens (ΔE 29 en protanopie, seuil 8), ce que vert/rouge ne garantit pas.
 | Jeton | Valeur | Rôle | Contraste |
 |---|---|---|---|
 | `ink` | `#0F172A` | Texte, filets forts | 17,9:1 sur blanc |
-| `ink-soft` | `#475569` | Texte secondaire | 7,2:1 sur `canvas` |
-| `royal` | `#1E3A8A` | Marque, action principale, **dépôt**, focus | 10,4:1 |
-| `royal-deep` | `#172E6E` | Survol | 12,9:1 |
-| `royal-wash` | `#E8EEFA` | Sélection, fond de l'état dépôt | — |
+| `ink-soft` | `#475569` | Texte secondaire | ≥ 6,5:1 sur `rail`, `royal-wash`, `brass-wash` |
+| `royal` | `#1E3A8A` | Marque, couverture (navigation), action principale, **dépôt**, focus | 10,4:1 |
+| `royal-deep` | `#172E6E` | Survol, recherche sur la couverture, texte sur `royal-wash` | 10,9:1 |
+| `royal-wash` | `#E8EEFA` | Colonne et zone de dépôt, sélection | — |
+| `sky` | `#C3D0F2` | Texte secondaire sur `royal` et `royal-deep` | 6,7:1 |
 | `brass` | `#A16207` | **Retrait** | 4,9:1 |
 | `brass-deep` | `#854D0E` | Survol, texte sur `brass-wash` | 6,1:1 |
-| `brass-wash` | `#FBF1DC` | Fond de l'état retrait | — |
+| `brass-wash` | `#FBF1DC` | Colonne et zone de retrait | — |
 | `gold` | `#F2BE4B` | Fente du logo et repères **sur fond `royal` uniquement** | 6,0:1 |
-| `canvas` | `#F8FAFC` | Fond de page | — |
-| `paper` | `#FFFFFF` | Surface de travail | — |
-| `muted` | `#E8ECF1` | Barre latérale, pistes, survols | — |
+| `paper` | `#FFFFFF` | La page | — |
+| `canvas` | `#F8FAFC` | Ligne pressée, pied de fenêtre | — |
+| `rail` | `#EFF3F8` | En-tête de tableau, survol de ligne, bureau sous un document | — |
+| `muted` | `#E8ECF1` | Pistes, survols, étiquettes | — |
 | `line` / `line-strong` | `#E2E8F0` / `#CBD5E1` | Filets | décoratif |
 | `control` | `#7C8BA1` | Bordure des champs | 3,5:1 (≥ 3:1 requis) |
 
@@ -64,7 +66,14 @@ validés pour la bande de clarté, le daltonisme et le contraste.
 Échelle : 12 · 13 · 14 · 16 · 20 · 28 · 44. Pas d'intertitre en capitales espacées.
 Polices hébergées dans le projet : ni le build ni le navigateur n'appellent Google.
 
-## 4. Signature : l'équation de solde
+## 4. Style : « Le registre »
+
+AKIBA est le registre du guichet. L'interface en reprend l'objet : une **couverture bleue à
+onglets**, une **page blanche réglée**, une **colonne bleue pour les dépôts** et une **colonne
+laiton pour les retraits**, comme dans un livret d'épargne. Application interne : pas de mise en
+scène, pas de texte de vente, l'écran s'ouvre sur le travail.
+
+### L'équation de solde
 
 Tout mouvement s'écrit de la même façon, de la vue d'ensemble au reçu imprimé :
 
@@ -74,30 +83,51 @@ ouverture    + dépôts  − retraits  = clôture   (journée, relevé)
 ```
 
 C'est le contrôle que fait un caissier. Il remplace la rangée de cartes d'indicateurs.
-Chaque terme vient de l'API ; le frontend ne calcule aucun solde.
+Ses cases dépôt et retrait portent la teinte des colonnes du tableau. Chaque terme vient de
+l'API ; le frontend ne calcule aucun solde. Sur les documents (`sheet`), elle suit le tracé du PDF.
+
+### Connexion
+
+Le registre fermé : la couverture est à la même place et à la même largeur qu'une fois connecté.
+Le formulaire est l'étiquette collée dessus, avec son filet intérieur. Le grand A en relief reprend
+le logo ; sa fente dorée commence toujours à droite du texte d'aide. Sous l'étiquette, deux réponses
+seulement : première connexion, mot de passe oublié.
 
 ## 5. Composants
 
-* **Surface** : `paper`, filet `line`, rayon 6 px. Jamais de surface dans une surface.
-* **Tableau** : en-tête collant, filets horizontaux seuls, montants alignés à droite, ligne
-  cliquable avec un vrai lien. Sous 768 px, il devient une liste de deux lignes.
-* **Bouton** : une seule action principale par écran. Hauteur 40 px, 48 px au guichet et sur mobile.
-  Le bouton de confirmation prend la couleur de l'opération et reprend son montant.
+* **Section** (`Panel`) : titre posé sur un filet d'encre de 2 px, contenu à même la page.
+  Ni cadre, ni carte, ni ombre.
+* **Tableau** : en-tête `rail`, lignes de 44 px, filets horizontaux seuls, ligne cliquable avec un
+  vrai lien. Les mouvements ont **deux colonnes de montant, Dépôt et Retrait**, teintées sur toute
+  la hauteur ; l'unité FCFA est écrite dans l'en-tête. Le type est aussi dit aux lecteurs d'écran.
+  Quand la place manque, l'agent puis la référence s'effacent, puis le tableau devient une liste de
+  deux lignes.
+* **Opération** : toute la zone de saisie prend la couleur de l'opération. Le choix Dépôt / Retrait
+  est un onglet joint à la zone. Vérifier, puis confirmer : les deux boutons gardent cette couleur et
+  le second reprend le montant. Il ignore les clics réflexes pendant une demi-seconde.
+* **Bouton** : une seule action principale par écran, hors du couple Dépôt / Retrait. Hauteur 40 px,
+  48 px au guichet, 44 px au moins sur mobile.
 * **Champ** : libellé visible, aide sous le champ, erreur reliée par `aria-describedby`,
-  résumé d'erreurs focalisable après un envoi refusé.
+  résumé d'erreurs focalisable après un envoi refusé. Mot de passe : affichable, collable.
+* **Accès à remettre** : après la création d'un compte ou un nouveau mot de passe, l'administrateur
+  voit une seule fois l'adresse, l'email et le mot de passe, et peut les copier.
+* **Document** : feuille blanche posée sur un bureau `rail`, seule ombre de la page.
 * **Statut** : pastille et texte. La couleur seule ne porte jamais l'information.
 * **États** : chaque lecture a ses états chargement (squelette), vide (avec une action),
   erreur (cause et bouton Réessayer).
 
 ## 6. Navigation
 
-Barre latérale à partir de 1024 px ; en dessous, barre basse à cinq entrées. La recherche client
-est dans l'en-tête de toutes les pages (`Ctrl K`). Fil d'Ariane dès le deuxième niveau.
-Raccourcis du guichet : `/` rechercher, `D` dépôt, `R` retrait, `N` nouvelle opération.
+À partir de 1024 px, tout est sur la couverture : logo, recherche client (`Ctrl K`), rubriques, puis
+la personne connectée et **Se déconnecter** en clair, car les postes sont partagés. La rubrique
+ouverte est un onglet blanc qui rejoint la page. En dessous de 1024 px, la couverture se replie en une
+bande haute (recherche) et une barre basse à cinq entrées, avec les mêmes onglets.
+Retour vers les écrans parents au-dessus du titre, dès le deuxième niveau.
+Raccourcis du guichet : `/` rechercher, `D` dépôt, `R` retrait, `N` client suivant.
 
 ## 7. À ne pas faire
 
-Rangée de cartes identiques · vert « parce que fintech » · dégradés violets · ombre décorative ·
+Cadres et cartes empilés · rangée de cartes identiques · vert « parce que fintech » · dégradés violets · ombre décorative ·
 emoji en guise d'icône · montant sans unité · solde calculé dans le navigateur · données fictives.
 
 ## 8. Contrôle avant livraison

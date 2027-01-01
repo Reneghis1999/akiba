@@ -25,8 +25,7 @@ export async function login(page: Page, who: { email: string; password: string }
 }
 
 export async function logout(page: Page) {
-  await page.getByRole("button", { name: /^Compte de/ }).click();
-  await page.getByRole("menuitem", { name: "Se déconnecter" }).click();
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page).toHaveURL(/\/login/);
 }
 
@@ -42,6 +41,10 @@ export async function createAgent(page: Page, suffix = "") {
   await dialog.getByLabel("Email").fill(agent.email);
   await dialog.getByLabel("Mot de passe", { exact: true }).fill(agent.password);
   await dialog.getByRole("button", { name: "Créer le compte" }).click();
+  // What the administrator hands over, then closes.
+  await expect(dialog).toContainText(agent.email);
+  await expect(dialog).toContainText(agent.password);
+  await dialog.getByRole("button", { name: "Terminé" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first()).toBeVisible();
   return agent;

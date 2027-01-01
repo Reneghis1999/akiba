@@ -3,6 +3,7 @@
 import { use } from "react";
 import { FileDown, Printer } from "lucide-react";
 
+import { Desk } from "@/components/documents/desk";
 import { ReceiptSheet } from "@/components/documents/receipt-sheet";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,7 +21,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
   return (
     <>
       <PageHeader
-        className="no-print max-w-[620px]"
+        className="no-print"
         crumbs={[{ label: "Documents", href: "/dashboard/documents" }, { label: transaction.data?.reference ?? "Reçu" }]}
         title="Reçu"
         actions={
@@ -40,11 +41,13 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
         }
       />
       {transaction.isPending ? (
-        <Skeleton className="h-[560px] max-w-[620px]" />
+        <Skeleton className="h-[560px]" />
       ) : transaction.isError ? (
         <ErrorState error={transaction.error} onRetry={() => transaction.refetch()} className="max-w-[620px]" />
       ) : (
-        <ReceiptSheet transaction={transaction.data} />
+        <Desk>
+          <ReceiptSheet transaction={transaction.data} />
+        </Desk>
       )}
     </>
   );

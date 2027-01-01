@@ -9,7 +9,7 @@ export function SkeletonRows({ rows = 5, className }: { rows?: number; className
   return (
     <div className={cn("divide-y divide-line", className)} role="status" aria-label="Chargement">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-12 items-center gap-6 px-4">
+        <div key={i} className="flex h-11 items-center gap-6 px-3">
           <Skeleton className="h-3.5 w-1/4" />
           <Skeleton className="h-3.5 w-1/6" />
           <Skeleton className="ml-auto h-3.5 w-24" />

@@ -29,7 +29,6 @@ function History({ clientId }: { clientId: string }) {
   return (
     <Panel
       title="Historique"
-      bodyClassName="p-0"
       aside={
         <Segmented
           className="h-9"
@@ -50,7 +49,7 @@ function History({ clientId }: { clientId: string }) {
       {history.isPending ? (
         <SkeletonRows rows={6} />
       ) : history.isError ? (
-        <ErrorState className="m-4" error={history.error} onRetry={() => history.refetch()} />
+        <ErrorState className="mt-4" error={history.error} onRetry={() => history.refetch()} />
       ) : history.data.results.length === 0 ? (
         <EmptyState title={type === "ALL" ? "Aucune opération" : type === "DEPOSIT" ? "Aucun dépôt" : "Aucun retrait"} description="Les opérations de ce client s'afficheront ici." />
       ) : (
@@ -108,9 +107,9 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
         }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px] 2xl:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <section aria-label="Wallet" className="flex flex-wrap items-end justify-between gap-5 rounded-panel border border-line-strong bg-paper px-4 py-4 md:px-6 md:py-5">
+      <div className="grid gap-10 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-10">
+          <section aria-label="Wallet" className="flex flex-wrap items-center justify-between gap-5 border-y-2 border-ink py-4">
             <div>
               <h2 className="text-[13px] text-ink-soft">Solde du wallet</h2>
               <Figure value={c.wallet.balance} className="text-[36px] leading-tight md:text-[44px]" />
@@ -134,8 +133,8 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
           <History clientId={c.id} />
         </div>
 
-        <div className="grid content-start gap-6 md:max-xl:grid-cols-2">
-          <Panel title="Identité" bodyClassName="px-4 py-1">
+        <div className="grid content-start gap-10 md:max-xl:grid-cols-2">
+          <Panel title="Identité">
             <DataList
               items={[
                 { label: "Genre", value: GENDER_LABEL[c.gender] },
@@ -147,7 +146,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               ]}
             />
           </Panel>
-          <Panel title="Dossier" bodyClassName="px-4 py-1">
+          <Panel title="Dossier">
             <DataList
               items={[
                 { label: "Inscription", value: formatDate(c.created_at) },

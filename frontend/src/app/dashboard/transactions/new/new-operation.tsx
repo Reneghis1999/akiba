@@ -21,12 +21,12 @@ export function NewOperation() {
   const client = useClient(clientId);
 
   return (
-    <div className="mx-auto max-w-[720px]">
+    <div className="max-w-[720px]">
       <PageHeader title={type === "WITHDRAWAL" ? "Nouveau retrait" : "Nouveau dépôt"} crumbs={[{ label: "Transactions", href: "/dashboard/transactions" }, { label: "Nouvelle opération" }]} />
 
       {!clientId ? (
-        <section className="rounded-panel border border-line-strong bg-paper p-4 md:p-6">
-          <h2 className="mb-3 text-[16px] font-semibold">Pour quel client ?</h2>
+        <section>
+          <h2 className="mb-2 text-[16px] font-semibold">Pour quel client ?</h2>
           <ClientPicker autoFocus onSelect={(c) => set({ client: c.id })} listClassName="max-h-[52vh]" />
         </section>
       ) : client.isPending ? (
@@ -39,8 +39,8 @@ export function NewOperation() {
           </Button>
         </div>
       ) : (
-        <section className="rounded-panel border border-line-strong bg-paper">
-          <div className="flex items-center justify-between gap-4 border-b border-line px-4 py-3 md:px-6">
+        <section>
+          <div className="mb-5 flex items-center justify-between gap-4 border-y-2 border-ink py-3">
             <div className="min-w-0">
               <p className="truncate text-[16px] font-semibold">{client.data.full_name}</p>
               <p className="tabular text-[13px] text-ink-soft">{formatPhone(client.data.phone_number)}</p>
@@ -49,19 +49,17 @@ export function NewOperation() {
               Changer de client
             </Button>
           </div>
-          <div className="p-4 md:p-6">
-            {client.data.is_active ? (
-              <OperationFlow
-                key={client.data.id}
-                client={client.data}
-                initialType={type}
-                onDone={(tx) => pushRecent(tx.client.id)}
-                onNext={{ label: "Voir la fiche client", run: () => router.push(`/dashboard/clients/${client.data.id}`) }}
-              />
-            ) : (
-              <InactiveClientNotice />
-            )}
-          </div>
+          {client.data.is_active ? (
+            <OperationFlow
+              key={client.data.id}
+              client={client.data}
+              initialType={type}
+              onDone={(tx) => pushRecent(tx.client.id)}
+              onNext={{ label: "Voir la fiche client", run: () => router.push(`/dashboard/clients/${client.data.id}`) }}
+            />
+          ) : (
+            <InactiveClientNotice />
+          )}
         </section>
       )}
     </div>

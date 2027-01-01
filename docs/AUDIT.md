@@ -29,7 +29,7 @@ wallet pendant une opération, montants en `Decimal`, idempotence, périmètre p
 
 ## Limites connues
 
-* Pas de réinitialisation du mot de passe depuis l'interface : un administrateur technique passe
-  par `manage.py changepassword` (voir [PRODUCTION.md](PRODUCTION.md)).
+* L'administrateur renouvelle le mot de passe d'un agent depuis sa fiche. Personne ne change encore le
+  sien : pour le seul administrateur, `manage.py changepassword` (voir [PRODUCTION.md](PRODUCTION.md)).
 * Pas de pièce jointe : seuls le type et le numéro de la pièce d'identité sont enregistrés.
 * Une opération erronée se corrige par l'opération inverse, l'historique étant immuable.

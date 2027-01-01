@@ -12,6 +12,7 @@ import {
   getAgentActivity,
   getCurrentUser,
   listAgents,
+  resetAgentPassword,
   setAgentActive,
   updateAgent,
   type AgentFilters,
@@ -207,6 +208,10 @@ export function useUpdateAgent(id: string) {
       void qc.invalidateQueries({ queryKey: qk.me });
     },
   });
+}
+
+export function useResetAgentPassword(id: string) {
+  return useMutation({ mutationFn: (password: string) => resetAgentPassword(id, password) });
 }
 
 export function useSetAgentActive() {

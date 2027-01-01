@@ -9,7 +9,7 @@ import { Button } from "./button";
 /** Says what will appear here and offers the action that fills it. */
 export function EmptyState({ title, description, action, className }: { title: string; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("flex flex-col items-start gap-3 px-4 py-8", className)}>
+    <div className={cn("flex flex-col items-start gap-4 py-8", className)}>
       <div>
         <p className="text-[16px] font-semibold text-ink">{title}</p>
         {description && <p className="mt-1 max-w-md text-[14px] text-ink-soft">{description}</p>}
@@ -50,11 +50,11 @@ export function ErrorState({ error, onRetry, className, compact }: { error: unkn
   const retryable = !["forbidden", "not_found", "endpoint_unavailable", "api_unconfigured"].includes(code);
 
   return (
-    <div role="alert" className={cn("flex gap-3 rounded-panel border border-line-strong bg-paper", compact ? "p-3" : "p-4", className)}>
+    <div role="alert" className={cn("flex gap-3 rounded-panel border border-danger/25 bg-danger-wash", compact ? "p-3" : "p-4", className)}>
       <Icon className="mt-0.5 size-4 shrink-0 text-danger" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">{title}</p>
-        {message.replace(/\.$/, "") !== title && <p className="mt-0.5 text-ink-soft">{message}</p>}
+        {message.replace(/\.$/, "") !== title && <p className="mt-0.5 text-ink">{message}</p>}
         {onRetry && retryable && (
           <Button variant="outline" size="sm" className="mt-3" onClick={onRetry}>
             <RefreshCw className="size-3.5" aria-hidden /> Réessayer

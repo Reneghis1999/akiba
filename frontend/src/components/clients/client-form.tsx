@@ -46,7 +46,7 @@ const FIELDS = Object.keys(schema.shape) as (keyof FormInput)[];
 
 function Section({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid gap-x-10 gap-y-4 border-t border-line p-4 first:border-t-0 md:p-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+    <fieldset className="grid gap-x-10 gap-y-4 border-t border-line-strong py-6 first:border-t-2 first:border-ink lg:grid-cols-[240px_minmax(0,1fr)]">
       <legend className="sr-only">{title}</legend>
       <div>
         <h2 className="text-[16px] font-semibold">{title}</h2>
@@ -147,7 +147,7 @@ export function ClientForm({
         </div>
       )}
 
-      <div className="rounded-panel border border-line bg-paper">
+      <div className="border-b border-line-strong">
         <Section title="Identité" description={editing ? "Le genre et la date de naissance sont figés depuis l'inscription." : "Comme sur la pièce d'identité. Le genre et la date de naissance ne seront plus modifiables."}>
           <Field label="Prénom" error={errors.first_name?.message}>
             {(p) => <Input {...p} {...register("first_name")} autoComplete="off" autoFocus={!editing} />}

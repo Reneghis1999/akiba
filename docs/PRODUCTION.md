@@ -107,10 +107,11 @@ Mettre à jour (sauvegarde d'abord, les migrations s'appliquent au démarrage) :
 git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d --wait
 ```
 
-Changer un mot de passe oublié :
+Un agent a oublié son mot de passe : *Agents → la personne → Nouveau mot de passe*, dans
+l'interface. Pour le seul administrateur, en ligne de commande :
 
 ```bash
-docker exec -it akiba-backend python manage.py changepassword agent@example.com
+docker exec -it akiba-backend python manage.py changepassword admin@example.com
 ```
 
 * L'administration technique de Django (`/admin/`) et la documentation de l'API ne sont pas

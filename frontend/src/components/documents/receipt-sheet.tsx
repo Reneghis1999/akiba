@@ -10,7 +10,7 @@ import type { Transaction } from "@/types/api";
 export function ReceiptSheet({ transaction: t }: { transaction: Transaction }) {
   const deposit = t.transaction_type === "DEPOSIT";
   return (
-    <article className="print-sheet max-w-[620px] border border-line-strong bg-paper p-5 sm:p-10" aria-label={`Reçu ${t.reference}`}>
+    <article className="print-sheet w-full max-w-[620px] bg-paper p-5 shadow-sheet sm:p-10" aria-label={`Reçu ${t.reference}`}>
       <div className="flex items-start justify-between gap-4">
         <Logo />
         <div className="text-right">
@@ -22,7 +22,7 @@ export function ReceiptSheet({ transaction: t }: { transaction: Transaction }) {
         <p>{deposit ? "Montant déposé" : "Montant retiré"}</p>
         <Figure value={t.amount} className="text-[30px] leading-tight sm:text-[40px]" />
       </div>
-      <Equation terms={operationTerms(t)} className="mt-6" />
+      <Equation sheet terms={operationTerms(t)} className="mt-4" />
       <DataList
         className="mt-6 border-t border-line-strong"
         items={[
