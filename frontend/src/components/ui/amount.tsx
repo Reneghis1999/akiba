@@ -1,4 +1,5 @@
 import { cn } from "@/lib/cn";
+import { isMoneyIn } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
 import type { DecimalString, TransactionType } from "@/types/api";
 
@@ -12,11 +13,11 @@ export function Figure({ value, className }: { value: DecimalString; className?:
   );
 }
 
-/** Amount of an operation in a list: + for a deposit, − for a withdrawal. */
+/** Amount of an operation in a list: + for money in, − for money out. */
 export function SignedAmount({ value, type, className }: { value: DecimalString; type: TransactionType; className?: string }) {
   return (
     <span className={cn("tabular font-semibold whitespace-nowrap", className)}>
-      {type === "DEPOSIT" ? "+" : "−"}
+      {isMoneyIn(type) ? "+" : "−"}
       {formatAmount(value)}
     </span>
   );

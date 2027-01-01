@@ -1,8 +1,8 @@
 # AKIBA
 
 Plateforme interne de gestion de portefeuilles électroniques. Les agents AKIBA enregistrent
-des clients et effectuent des dépôts et des retraits en espèces sur leurs wallets. Les
-administrateurs supervisent l'ensemble de l'activité et gèrent les comptes des agents.
+des clients, effectuent des dépôts et des retraits en espèces sur leurs wallets, et transfèrent de
+l'argent d'un client à un autre. Les administrateurs supervisent l'ensemble de l'activité et gèrent les comptes des agents.
 
 > Application interne : pas de page publique, pas d'inscription. Chaque compte est créé par un
 > administrateur.
@@ -17,7 +17,8 @@ administrateurs supervisent l'ensemble de l'activité et gèrent les comptes des
 | Vue d'ensemble | position du jour (ouverture + dépôts − retraits = solde), volumes de 14 jours, dernières opérations, derniers clients ; journée comptable Africa/Lomé |
 | Clients | création avec ouverture automatique du wallet à 0 FCFA, recherche, filtres, modification limitée (identité et pièce verrouillées) |
 | Transactions | dépôt et retrait vérifiés par le serveur avant confirmation, atomiques, idempotents, immuables, référence `AKB-XXXXXXXXXX` |
-| Express | `Ctrl K` pour chercher un client, puis `D` dépôt, `R` retrait, tout au clavier |
+| Transferts | d'un client AKIBA à un autre, sans frais : les deux soldes changent ensemble ou pas du tout, même référence des deux côtés, reçu pour chacun |
+| Express | `Ctrl K` pour chercher un client, puis `D` dépôt, `R` retrait, `T` transfert, tout au clavier |
 | Documents | reçu et relevé de compte calculés par le serveur, impression, PDF, CSV |
 | Agents (ADMIN) | création, modification, activation, désactivation avec coupure immédiate de l'accès, activité ; aucune suppression |
 
@@ -137,6 +138,7 @@ Avec Docker, un seul fichier : `.env` à la racine (modèle : `.env.example`). S
 | `DJANGO_SECURE_SSL_REDIRECT` | `True` si `DEBUG=False` | redirection HTTPS par Django |
 | `JWT_ACCESS_MINUTES` / `JWT_REFRESH_HOURS` | `15` / `24` | durée des jetons |
 | `AKIBA_LOGIN_THROTTLE` / `AKIBA_LOGIN_SERVER_THROTTLE` | `10/min` / `60/min` | tentatives de connexion par compte / au total |
+| `AKIBA_RECIPIENT_PHONE_THROTTLE` | `30/min` | recherches d'un bénéficiaire par numéro complet, par agent |
 | `AKIBA_MAX_OPERATION_AMOUNT` | `10000000` | plafond d'une opération (FCFA) |
 | `AKIBA_API_URL` (frontend) | `http://backend:8000` sous Docker | adresse de Django, lue par le serveur Next.js seulement |
 | `DATABASE_URL` | vide | adresse d'une base hébergée ; remplace alors toutes les variables `POSTGRES_*` |
@@ -192,11 +194,12 @@ schéma OpenAPI brut : `/api/schema/`. Santé : `/api/health/`.
 | POST | `users/{id}/password/` (nouveau mot de passe, ferme ses sessions) | ADMIN |
 | GET, POST | `clients/` | connecté (périmètre) |
 | GET, PATCH | `clients/{id}/` | connecté (périmètre) |
+| GET | `clients/{id}/recipients/?search=` (bénéficiaires possibles, sans solde) | connecté (périmètre) |
 | GET | `clients/{id}/wallet/` · `wallets/` · `wallets/{id}/` | connecté (périmètre) |
 | GET | `clients/{id}/statement/` · `statement/pdf/` · `statement/csv/` | connecté (périmètre) |
 | GET | `transactions/` · `transactions/{id}/` · `transactions/{id}/receipt/` (PDF) | connecté (périmètre) |
 | POST | `transactions/preview/` (n'écrit rien) | connecté (périmètre) |
-| POST | `transactions/deposit/` · `transactions/withdraw/` | connecté (périmètre) |
+| POST | `transactions/deposit/` · `transactions/withdraw/` · `transactions/transfer/` | connecté (périmètre) |
 | GET | `dashboard/` | connecté (périmètre) |
 
 Dépôt et retrait : corps `{"client_id": "<uuid>", "amount": "15000.00"}` et en-tête
@@ -206,12 +209,17 @@ est refusée (`409 idempotency_conflict`). Les refus métier portent un `code` s
 (`insufficient_funds`, `client_inactive`, `duplicate_client`, `self_deactivation`,
 `last_admin`…).
 
+Transfert : même corps avec `"recipient_id": "<uuid>"`. AKIBA écrit deux transactions liées, une
+sortie chez l'expéditeur et une entrée chez le bénéficiaire, sous la même référence ; la réponse est
+celle de l'expéditeur. Refus propres au transfert : `same_client`, `recipient_inactive`.
+
 ## Rôles
 
 | | ADMIN | AGENT |
 |---|---|---|
 | Clients | tous | ceux qu'il a enregistrés |
 | Dépôts, retraits | tous les wallets | wallets de ses clients |
+| Transferts | de tout client vers tout client | de ses clients vers tout client ; celui d'un autre agent se trouve par son numéro complet, et son solde n'est jamais montré |
 | Historique | complet, filtrable par agent | opérations sur ses clients |
 | Tableau de bord | global | son périmètre |
 | Agents | gestion complète | aucun accès |
@@ -241,9 +249,9 @@ AKIBA_ADMIN_EMAIL=admin@akiba.local AKIBA_ADMIN_PASSWORD='…' npm run test:e2e
 
 | Suite | Contenu |
 |---|---|
-| Backend (85 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
-| Frontend (31 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
-| Bout en bout (13 tests) | journée complète d'un guichet (de la création de l'agent au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
+| Backend (107 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, transferts, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
+| Frontend (34 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
+| Bout en bout (13 tests) | journée complète d'un guichet (de la création de l'agent au transfert et au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
 
 Les tests de bout en bout créent de vrais clients et de vraies opérations, impossibles à
 supprimer : ne les lancez jamais sur une base de production.
@@ -256,6 +264,7 @@ supprimer : ne les lancez jamais sur une base de production.
 * Montants en `Decimal` ; contraintes SQL : solde ≥ 0, montant > 0,
   `balance_after = balance_before ± amount`.
 * Transactions immuables, garanti par le modèle **et** par un trigger PostgreSQL.
+* Transfert : un second trigger refuse à la base d'enregistrer un seul des deux côtés.
 * Aucun secret dans Git : `.env` est ignoré, seuls les `.env.example` sont versionnés.
 
 ## Déploiement sur Vercel

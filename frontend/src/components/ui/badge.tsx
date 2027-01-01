@@ -1,7 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight } from "lucide-react";
 
 import { cn } from "@/lib/cn";
-import { ROLE_LABEL, TYPE_LABEL } from "@/lib/format";
+import { isMoneyIn, ROLE_LABEL, TYPE_LABEL } from "@/lib/format";
 import type { TransactionType, UserRole } from "@/types/api";
 
 /** Dot and word: the state never relies on colour alone. */
@@ -22,13 +22,12 @@ export function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
-/** Blue arrow in for a deposit, brass arrow out for a withdrawal. */
+/** Blue for money in, brass for money out; the double arrow is a transfer. */
 export function TypeMark({ type, label = true, className }: { type: TransactionType; label?: boolean; className?: string }) {
-  const deposit = type === "DEPOSIT";
-  const Icon = deposit ? ArrowDownLeft : ArrowUpRight;
+  const Icon = type === "DEPOSIT" ? ArrowDownLeft : type === "WITHDRAWAL" ? ArrowUpRight : ArrowRightLeft;
   return (
     <span className={cn("inline-flex items-center gap-2 align-middle font-medium whitespace-nowrap", className)}>
-      <span className={cn("grid size-6 place-items-center rounded-control", deposit ? "bg-royal-wash text-royal" : "bg-brass-wash text-brass-deep")}>
+      <span className={cn("grid size-6 place-items-center rounded-control", isMoneyIn(type) ? "bg-royal-wash text-royal" : "bg-brass-wash text-brass-deep")}>
         <Icon className="size-4" aria-hidden />
       </span>
       {label ? TYPE_LABEL[type] : <span className="sr-only">{TYPE_LABEL[type]}</span>}

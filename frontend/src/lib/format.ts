@@ -1,3 +1,5 @@
+import type { Transaction, TransactionType } from "@/types/api";
+
 const TZ = "Africa/Lome";
 
 const dateFmt = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric", timeZone: TZ });
@@ -50,7 +52,23 @@ export function shortRef(uuid: string): string {
   return uuid.replace(/-/g, "").slice(0, 8).toUpperCase();
 }
 
-export const TYPE_LABEL = { DEPOSIT: "Dépôt", WITHDRAWAL: "Retrait" } as const;
+export const TYPE_LABEL = { DEPOSIT: "Dépôt", WITHDRAWAL: "Retrait", TRANSFER_OUT: "Transfert envoyé", TRANSFER_IN: "Transfert reçu" } as const;
+
+export const isMoneyIn = (type: TransactionType) => type === "DEPOSIT" || type === "TRANSFER_IN";
+
+/** "Dépôt", "Retrait", "Transfert à Afi Mensah" or "Transfert de Kodjo Ade". */
+export function describeOperation(t: Pick<Transaction, "transaction_type" | "counterparty">): string {
+  if (!t.counterparty) return TYPE_LABEL[t.transaction_type];
+  return `Transfert ${isMoneyIn(t.transaction_type) ? "de" : "à"} ${t.counterparty.full_name}`;
+}
+
+/** The line that names the other client on a receipt or a detail page; nothing for a deposit or a withdrawal. */
+export function counterpartyItems(t: Pick<Transaction, "transaction_type" | "counterparty">): { label: string; value: string }[] {
+  if (!t.counterparty) return [];
+  const { full_name, phone_ending } = t.counterparty;
+  return [{ label: isMoneyIn(t.transaction_type) ? "Expéditeur" : "Bénéficiaire", value: `${full_name}, tél. finissant par ${phone_ending}` }];
+}
+
 export const GENDER_LABEL = { MALE: "Homme", FEMALE: "Femme" } as const;
 export const DOCUMENT_LABEL = { NATIONAL_ID: "Carte nationale d'identité", PASSPORT: "Passeport" } as const;
 export const ROLE_LABEL = { ADMIN: "Administrateur", AGENT: "Agent" } as const;

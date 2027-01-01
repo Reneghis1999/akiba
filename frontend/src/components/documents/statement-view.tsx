@@ -15,16 +15,17 @@ import { Table, Td, Th } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 import { useClient, useDownloadStatement, useStatement } from "@/hooks/queries";
 import { useUrlState } from "@/hooks/use-url-state";
-import { dayKey, formatDate, formatDateTime, formatPhone, formatPlainDate, formatTime } from "@/lib/format";
+import { dayKey, describeOperation, formatDate, formatDateTime, formatPhone, formatPlainDate, formatTime, isMoneyIn } from "@/lib/format";
 import { formatAmount } from "@/lib/money";
 import { matchPreset, PERIOD_LABEL, presetPeriod, type PeriodPreset } from "@/lib/periods";
 import { plural } from "@/lib/plural";
-import type { Statement } from "@/types/api";
+import type { DecimalString, Statement } from "@/types/api";
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function StatementSheet({ statement: s }: { statement: Statement }) {
   const bare = { currency: false };
+  const note = (count: number, transfers: DecimalString) => plural(count, "opération") + (Number(transfers) > 0 ? `, dont transferts ${formatAmount(transfers, bare)}` : "");
   return (
     <article className="print-sheet w-full max-w-[960px] bg-paper p-4 shadow-sheet sm:p-10" aria-label="Relevé de compte">
       <div className="flex items-start justify-between gap-4">
@@ -48,27 +49,29 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
         className="print-keep mt-5 border-y border-ink py-1"
         terms={[
           { label: "Solde d'ouverture", value: s.opening_balance },
-          { label: "Dépôts", value: s.total_deposits, sign: "+", tone: "deposit", note: plural(s.deposits_count, "opération") },
-          { label: "Retraits", value: s.total_withdrawals, sign: "−", tone: "withdrawal", note: plural(s.withdrawals_count, "opération") },
+          { label: "Entrées", value: s.total_in, sign: "+", tone: "deposit", note: note(s.in_count, s.total_transfers_in) },
+          { label: "Sorties", value: s.total_out, sign: "−", tone: "withdrawal", note: note(s.out_count, s.total_transfers_out) },
           { label: "Solde de clôture", value: s.closing_balance },
         ]}
       />
       {s.transactions.length === 0 ? (
         <p className="mt-6">Aucune opération sur cette période.</p>
       ) : (
-        <>
-          <div className="mt-4 max-md:hidden print:block">
+        // Seven columns need the width of the sheet, not of the screen; the printed page always has the table.
+        <div className="@container">
+          <div className="mt-4 hidden @min-[720px]:block print:block print:[&_td]:px-1.5 print:[&_td]:text-[12px] print:[&_th]:px-1.5">
             <Table label="Opérations de la période">
               <thead>
                 <tr>
                   <Th>Date</Th>
                   <Th>Référence</Th>
+                  <Th>Opération</Th>
                   <Th>Agent</Th>
                   <Th right movement="deposit">
-                    Dépôt
+                    Entrée
                   </Th>
                   <Th right movement="withdrawal">
-                    Retrait
+                    Sortie
                   </Th>
                   <Th right>
                     Solde
@@ -82,12 +85,13 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
                       {formatDate(t.created_at)} <span className="text-ink-soft">{formatTime(t.created_at)}</span>
                     </Td>
                     <Td className="h-9 font-mono text-[13px] whitespace-nowrap">{t.reference}</Td>
+                    <Td className="h-9 [overflow-wrap:anywhere]">{describeOperation(t)}</Td>
                     <Td className="h-9 [overflow-wrap:anywhere]">{t.performed_by.full_name}</Td>
                     <Td right movement="deposit" className="h-9 whitespace-nowrap">
-                      {t.transaction_type === "DEPOSIT" ? formatAmount(t.amount, bare) : ""}
+                      {isMoneyIn(t.transaction_type) && formatAmount(t.amount, bare)}
                     </Td>
                     <Td right movement="withdrawal" className="h-9 whitespace-nowrap">
-                      {t.transaction_type === "WITHDRAWAL" ? formatAmount(t.amount, bare) : ""}
+                      {!isMoneyIn(t.transaction_type) && formatAmount(t.amount, bare)}
                     </Td>
                     <Td right className="h-9 font-semibold whitespace-nowrap">
                       {formatAmount(t.balance_after, bare)}
@@ -97,18 +101,19 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
               </tbody>
             </Table>
           </div>
-          <ul className="mt-3 divide-y divide-line md:hidden print:hidden">
+          <ul className="mt-3 divide-y divide-line @min-[720px]:hidden print:hidden">
             {s.transactions.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 py-2.5">
                 <span>
                   <span className="tabular block">
                     {formatDate(t.created_at)}, {formatTime(t.created_at)}
                   </span>
+                  <span className="block">{describeOperation(t)}</span>
                   <span className="block font-mono text-[12px] text-ink-soft">{t.reference}</span>
                 </span>
                 <span className="tabular text-right">
                   <span className="block font-semibold">
-                    {t.transaction_type === "DEPOSIT" ? "+" : "−"}
+                    {isMoneyIn(t.transaction_type) ? "+" : "−"}
                     {formatAmount(t.amount)}
                   </span>
                   <span className="block text-[13px] text-ink-soft">{formatAmount(t.balance_after)}</span>
@@ -116,7 +121,7 @@ function StatementSheet({ statement: s }: { statement: Statement }) {
               </li>
             ))}
           </ul>
-        </>
+        </div>
       )}
       <p className="mt-6 text-[13px] text-ink-soft">
         {plural(s.count, "opération")} sur la période. Montants en FCFA. Établi le {formatDateTime(s.generated_at)} par {s.generated_by.full_name}.

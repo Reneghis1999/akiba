@@ -2,7 +2,7 @@
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { createClient, getClient, listClients, updateClient, type ClientFilters } from "@/lib/clients";
+import { createClient, getClient, listClients, searchRecipients, updateClient, type ClientFilters } from "@/lib/clients";
 import { getDashboard } from "@/lib/dashboard";
 import { downloadReceipt, downloadStatement, getStatement, type Period } from "@/lib/documents";
 import { getTransaction, listTransactions, performOperation, previewOperation, type TransactionFilters } from "@/lib/transactions";
@@ -24,8 +24,8 @@ import type {
   CreateAgentPayload,
   CreateClientPayload,
   OperationPayload,
+  OperationType,
   Transaction,
-  TransactionType,
   UpdateAgentPayload,
   UpdateClientPayload,
 } from "@/types/api";
@@ -35,6 +35,7 @@ export const qk = {
   dashboard: ["dashboard"] as const,
   clients: (filters: ClientFilters) => ["clients", "list", filters] as const,
   client: (id: string) => ["clients", "detail", id] as const,
+  recipients: (clientId: string, search: string) => ["clients", "recipients", clientId, search] as const,
   wallet: (clientId: string) => ["wallets", "client", clientId] as const,
   transactions: (filters: TransactionFilters) => ["transactions", "list", filters] as const,
   transaction: (id: string) => ["transactions", "detail", id] as const,
@@ -63,6 +64,10 @@ export function useClients(filters: ClientFilters, enabled = true) {
 
 export function useClient(id: string | undefined) {
   return useQuery({ queryKey: qk.client(id ?? ""), queryFn: () => getClient(id!), enabled: !!id });
+}
+
+export function useRecipients(clientId: string, search: string) {
+  return useQuery({ queryKey: qk.recipients(clientId, search), queryFn: () => searchRecipients(clientId, search), placeholderData: keepPreviousData, enabled: !!search });
 }
 
 export function useWallet(clientId: string | undefined) {
@@ -146,12 +151,12 @@ export function useUpdateClient(id: string) {
 /** Asks Django what the operation would do. A mutation because the figures must be fresh every time. */
 export function usePreviewOperation() {
   return useMutation({
-    mutationFn: ({ type, payload }: { type: TransactionType; payload: OperationPayload }) => previewOperation(type, payload),
+    mutationFn: ({ type, payload }: { type: OperationType; payload: OperationPayload }) => previewOperation(type, payload),
   });
 }
 
 export interface OperationInput {
-  type: TransactionType;
+  type: OperationType;
   payload: OperationPayload;
   /** One key per confirmed operation: re-sending it can never debit twice. */
   idempotencyKey: string;
@@ -163,8 +168,8 @@ export function usePerformOperation() {
     mutationFn: ({ type, payload, idempotencyKey }: OperationInput) => performOperation(type, payload, idempotencyKey),
     onSuccess: (tx: Transaction) => {
       qc.setQueryData(qk.transaction(tx.id), tx);
-      void qc.invalidateQueries({ queryKey: qk.client(tx.client.id) });
-      void qc.invalidateQueries({ queryKey: ["clients", "list"] });
+      // Every client, not only this one: a transfer changes two balances.
+      void qc.invalidateQueries({ queryKey: ["clients"] });
       void qc.invalidateQueries({ queryKey: ["wallets"] });
       void qc.invalidateQueries({ queryKey: ["transactions"] });
       void qc.invalidateQueries({ queryKey: ["agents"] });

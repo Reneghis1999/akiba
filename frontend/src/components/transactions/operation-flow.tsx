@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Check, FileDown } from "lucide-react";
+import { ArrowDownLeft, ArrowLeft, ArrowRightLeft, ArrowUpRight, Check, FileDown } from "lucide-react";
 
 import { Figure } from "@/components/ui/amount";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -13,11 +13,12 @@ import { useToast } from "@/components/ui/toast";
 import { useDownloadReceipt, usePerformOperation, usePreviewOperation, useWallet } from "@/hooks/queries";
 import { isApiError } from "@/lib/api-error";
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatPhone } from "@/lib/format";
 import { uuid4 } from "@/lib/id";
 import { formatAmount, parseAmountInput } from "@/lib/money";
-import type { Client, OperationPreview, Transaction, TransactionType } from "@/types/api";
+import type { Client, OperationPreview, OperationType, Recipient, Transaction } from "@/types/api";
 import { AmountInput } from "./amount-input";
+import { RecipientPicker } from "./recipient-picker";
 
 const PRESETS = ["5 000", "10 000", "25 000", "50 000", "100 000"];
 
@@ -25,17 +26,46 @@ const PRESETS = ["5 000", "10 000", "25 000", "50 000", "100 000"];
 const CONFIRM_DELAY_MS = 500;
 
 /** The whole work area takes the colour of the operation: nobody confirms a withdrawal believing it is a deposit. */
-const TYPES: { value: TransactionType; label: string; icon: typeof ArrowUpRight; tab: string; chip: string }[] = [
-  { value: "DEPOSIT", label: "Dépôt", icon: ArrowDownLeft, tab: "bg-royal-wash text-royal-deep", chip: "bg-royal text-paper" },
-  { value: "WITHDRAWAL", label: "Retrait", icon: ArrowUpRight, tab: "bg-brass-wash text-brass-deep", chip: "bg-brass text-paper" },
-];
-const areaClass = (type: TransactionType) => cn("p-4 md:p-6", type === "DEPOSIT" ? "bg-royal-wash" : "bg-brass-wash");
+const OPERATIONS = {
+  DEPOSIT: {
+    label: "Dépôt",
+    noun: "dépôt",
+    icon: ArrowDownLeft,
+    button: "primary",
+    area: "bg-royal-wash",
+    tab: "bg-royal-wash text-royal-deep",
+    chip: "bg-royal text-paper",
+    check: "Recomptez les espèces reçues avant de confirmer.",
+  },
+  WITHDRAWAL: {
+    label: "Retrait",
+    noun: "retrait",
+    icon: ArrowUpRight,
+    button: "withdrawal",
+    area: "bg-brass-wash",
+    tab: "bg-brass-wash text-brass-deep",
+    chip: "bg-brass text-paper",
+    check: "Vérifiez la pièce d'identité avant de remettre les espèces.",
+  },
+  // Ink on white: no cash changes hands.
+  TRANSFER_OUT: {
+    label: "Transfert",
+    noun: "transfert",
+    icon: ArrowRightLeft,
+    button: "transfer",
+    area: "border-2 border-ink bg-paper",
+    tab: "bg-ink text-paper",
+    chip: "bg-paper text-ink",
+    check: "Vérifiez la pièce d'identité de l'expéditeur, puis faites-lui confirmer le nom et le numéro du bénéficiaire.",
+  },
+} as const;
+const TYPES = Object.keys(OPERATIONS) as OperationType[];
 
 /**
  * Amount, recap, confirmation, result.
  *
  * Every figure comes from Django: the recap is the answer of `transactions/preview`,
- * the result is the recorded transaction. One Idempotency-Key is created per recap,
+ * the result is the recorded transaction (the sender's side for a transfer). One Idempotency-Key is created per recap,
  * so confirming again after a network cut can never move the money twice.
  */
 export function OperationFlow({
@@ -46,7 +76,7 @@ export function OperationFlow({
   onNext,
 }: {
   client: Client;
-  initialType?: TransactionType;
+  initialType?: OperationType;
   onDone?: (tx: Transaction) => void;
   onCancel?: () => void;
   /** Label and action of the button offered after the result, next to "same client". */
@@ -60,13 +90,16 @@ export function OperationFlow({
 
   const amountId = useId();
   const amountRef = useRef<HTMLInputElement>(null);
+  const recipientRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
   const resultRef = useRef<HTMLHeadingElement>(null);
   const key = useRef<string | null>(null);
   const busy = useRef(false);
   const recapShownAt = useRef(0);
 
-  const [type, setType] = useState<TransactionType>(initialType);
+  const [type, setType] = useState<OperationType>(initialType);
+  const [recipient, setRecipient] = useState<Recipient | null>(null);
+  const [recipientMissing, setRecipientMissing] = useState(false);
   const [raw, setRaw] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
@@ -74,14 +107,17 @@ export function OperationFlow({
   const [result, setResult] = useState<Transaction | null>(null);
 
   const step = result ? "result" : recap ? "recap" : "amount";
-  const deposit = type === "DEPOSIT";
-  const noun = deposit ? "dépôt" : "retrait";
+  const operation = OPERATIONS[type];
+  const { noun } = operation;
+  const transfer = type === "TRANSFER_OUT";
+  const areaClass = cn("p-4 md:p-6", operation.area);
 
   useEffect(() => {
-    if (step === "amount") amountRef.current?.focus();
+    // The recipient search is only on screen while nobody is chosen.
+    if (step === "amount") (recipientRef.current ?? amountRef.current)?.focus();
     if (step === "recap") confirmRef.current?.focus();
     if (step === "result") resultRef.current?.focus();
-  }, [step]);
+  }, [step, type, recipient]);
 
   const refuse = (error: unknown) => {
     if (isApiError(error) && (error.code === "validation" || error.code === "conflict" || error.code === "not_found")) setRefusal(error.message);
@@ -92,12 +128,16 @@ export function OperationFlow({
     e.preventDefault();
     if (preview.isPending) return;
     setFailure(null);
+    if (transfer && !recipient) {
+      setRecipientMissing(true);
+      return recipientRef.current?.focus();
+    }
     if (!raw.trim()) return setRefusal(`Saisissez le montant du ${noun}.`);
     const amount = parseAmountInput(raw);
     if (!amount) return setRefusal("Montant illisible : des chiffres, avec deux décimales au plus.");
     setRefusal(null);
     try {
-      const figures = await preview.mutateAsync({ type, payload: { client_id: client.id, amount } });
+      const figures = await preview.mutateAsync({ type, payload: { client_id: client.id, recipient_id: transfer ? recipient?.id : undefined, amount } });
       key.current = uuid4();
       recapShownAt.current = performance.now();
       setRecap(figures);
@@ -112,7 +152,7 @@ export function OperationFlow({
     busy.current = true;
     setFailure(null);
     try {
-      const tx = await perform.mutateAsync({ type, payload: { client_id: client.id, amount: recap.amount }, idempotencyKey: key.current });
+      const tx = await perform.mutateAsync({ type, payload: { client_id: client.id, recipient_id: transfer ? recipient?.id : undefined, amount: recap.amount }, idempotencyKey: key.current });
       key.current = null;
       setResult(tx);
       onDone?.(tx);
@@ -141,23 +181,25 @@ export function OperationFlow({
   const restart = () => {
     edit();
     setRaw("");
+    setRecipient(null);
     setRefusal(null);
     setResult(null);
   };
 
   if (result) {
     return (
-      <div className={cn(areaClass(result.transaction_type), "rounded-panel")}>
+      <div className={cn(areaClass, "rounded-panel")}>
         <div className="flex items-center gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-control bg-success text-paper">
             <Check className="size-6" aria-hidden />
           </span>
           <div>
             <h2 ref={resultRef} tabIndex={-1} className="text-[20px] leading-tight font-semibold outline-none">
-              {result.transaction_type === "DEPOSIT" ? "Dépôt enregistré" : "Retrait enregistré"}
+              {operation.label} enregistré
             </h2>
             <p className="text-ink-soft">
-              {result.client.full_name}, le {formatDateTime(result.created_at)}
+              {result.client.full_name}
+              {result.counterparty && ` à ${result.counterparty.full_name}`}, le {formatDateTime(result.created_at)}
             </p>
           </div>
         </div>
@@ -192,11 +234,20 @@ export function OperationFlow({
 
   if (recap) {
     return (
-      <div className={cn(areaClass(type), "rounded-panel")} data-operation-locked={perform.isPending || failure !== null || undefined}>
+      <div className={cn(areaClass, "rounded-panel")} data-operation-locked={perform.isPending || failure !== null || undefined}>
         <h2 className="text-[20px] leading-tight font-semibold">
-          {deposit ? "Dépôt" : "Retrait"} pour {recap.client.full_name}
+          {recap.counterparty ? `Transfert à ${recap.counterparty.full_name}` : `${operation.label} pour ${recap.client.full_name}`}
         </h2>
-        <p className="mt-1 text-ink-soft">{deposit ? "Recomptez les espèces reçues avant de confirmer." : "Vérifiez la pièce d'identité avant de remettre les espèces."}</p>
+        <p className="mt-1 text-ink-soft">{operation.check}</p>
+        {recap.counterparty && recipient && (
+          <DataList
+            className="mt-4 border-y border-line-strong"
+            items={[
+              { label: "Expéditeur", value: <PersonLine name={recap.client.full_name} phone={recap.client.phone_number} /> },
+              { label: "Bénéficiaire", value: <PersonLine name={recap.counterparty.full_name} phone={recipient.phone_number} /> },
+            ]}
+          />
+        )}
         <Equation terms={operationTerms(recap)} className="mt-5 rounded-control bg-paper p-1" />
         <p className="mt-4 text-[13px] text-ink-soft">Une opération confirmée est définitive : elle ne peut être ni modifiée ni supprimée.</p>
         {failure !== null && (
@@ -212,7 +263,7 @@ export function OperationFlow({
           <Button
             ref={confirmRef}
             size="lg"
-            variant={deposit ? "primary" : "withdrawal"}
+            variant={operation.button}
             className="sm:flex-1"
             onClick={confirm}
             onKeyDown={(e) => e.repeat && e.preventDefault()}
@@ -228,23 +279,24 @@ export function OperationFlow({
   return (
     <form onSubmit={review} noValidate>
       <div role="radiogroup" aria-label="Opération" className="flex gap-1">
-        {TYPES.map((t) => {
+        {TYPES.map((value) => {
+          const t = OPERATIONS[value];
           const Icon = t.icon;
-          const on = type === t.value;
+          const on = type === value;
           return (
             <button
-              key={t.value}
+              key={value}
               type="button"
               role="radio"
               aria-checked={on}
               onClick={() => {
-                setType(t.value);
+                setType(value);
                 setRefusal(null);
-                amountRef.current?.focus();
+                setRecipientMissing(false);
               }}
-              className={cn("flex h-12 items-center justify-center gap-2.5 rounded-t-panel px-5 text-[16px] font-medium max-sm:flex-1", on ? t.tab : "text-ink-soft hover:bg-rail hover:text-ink")}
+              className={cn("flex h-12 items-center justify-center gap-2.5 rounded-t-panel px-5 max-sm:px-2 text-[16px] font-medium max-sm:flex-1", on ? t.tab : "text-ink-soft hover:bg-rail hover:text-ink")}
             >
-              <span className={cn("grid size-6 place-items-center rounded-control", on ? t.chip : "bg-muted")}>
+              <span className={cn("grid size-6 place-items-center rounded-control max-sm:hidden", on ? t.chip : "bg-muted")}>
                 <Icon className="size-4" aria-hidden />
               </span>
               {t.label}
@@ -253,7 +305,29 @@ export function OperationFlow({
         })}
       </div>
 
-      <div className={cn(areaClass(type), "rounded-b-panel sm:rounded-tr-panel", !deposit && "sm:rounded-tl-panel")}>
+      <div className={cn(areaClass, "rounded-b-panel sm:rounded-tr-panel", type !== TYPES[0] && "sm:rounded-tl-panel")}>
+        {transfer && (
+          <div className="mb-5">
+            <p className="mb-1.5 font-medium" aria-hidden>
+              Bénéficiaire
+            </p>
+            <RecipientPicker
+              clientId={client.id}
+              value={recipient}
+              inputRef={recipientRef}
+              invalid={recipientMissing}
+              onChange={(r) => {
+                setRecipient(r);
+                setRecipientMissing(false);
+              }}
+            />
+            {recipientMissing && (
+              <p role="alert" className="mt-1 text-danger">
+                Choisissez le bénéficiaire du transfert.
+              </p>
+            )}
+          </div>
+        )}
         <div className="flex items-baseline justify-between gap-4">
           <label htmlFor={amountId} className="font-medium">
             Montant du {noun}
@@ -303,7 +377,7 @@ export function OperationFlow({
               Annuler
             </Button>
           )}
-          <Button type="submit" size="lg" variant={deposit ? "primary" : "withdrawal"} className="sm:flex-1" loading={preview.isPending}>
+          <Button type="submit" size="lg" variant={operation.button} className="sm:flex-1" loading={preview.isPending}>
             Vérifier avant de confirmer
           </Button>
         </div>
@@ -312,11 +386,20 @@ export function OperationFlow({
   );
 }
 
+function PersonLine({ name, phone }: { name: string; phone: string }) {
+  return (
+    <>
+      <span className="block font-semibold">{name}</span>
+      <span className="tabular block text-[13px] text-ink-soft">{formatPhone(phone)}</span>
+    </>
+  );
+}
+
 /** Shown instead of the form when the client cannot operate. */
 export function InactiveClientNotice() {
   return (
     <InlineNotice tone="warning" title="Client désactivé">
-      Aucun dépôt ni retrait n&apos;est possible. Réactivez le client depuis sa fiche pour reprendre les opérations.
+      Aucune opération n&apos;est possible. Réactivez le client depuis sa fiche pour reprendre les opérations.
     </InlineNotice>
   );
 }

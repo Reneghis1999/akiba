@@ -75,11 +75,14 @@ export interface AgentActivity {
   transactions_count: number;
   deposits_count: number;
   withdrawals_count: number;
+  transfers_count: number;
   deposits_total: DecimalString;
   withdrawals_total: DecimalString;
+  transfers_total: DecimalString;
   today_transactions: number;
   today_deposits: DecimalString;
   today_withdrawals: DecimalString;
+  today_transfers: DecimalString;
   last_transaction_at: ISODateTime | null;
   last_login: ISODateTime | null;
   daily_activity: DailyActivity[];
@@ -168,7 +171,24 @@ export interface Wallet {
 
 /* --------------------------------------------------------- transactions */
 
-export type TransactionType = "DEPOSIT" | "WITHDRAWAL";
+/** What an operator can ask for. */
+export type OperationType = "DEPOSIT" | "WITHDRAWAL" | "TRANSFER_OUT";
+/** TRANSFER_IN is the recipient's side, written by Django together with the sender's. */
+export type TransactionType = OperationType | "TRANSFER_IN";
+
+/** The other client of a transfer, possibly registered by another agent: a name and the last four digits. */
+export interface Counterparty {
+  full_name: string;
+  phone_ending: string;
+}
+
+/** `GET /clients/{id}/recipients/?search=`: own clients by name or phone, any other client by complete number only. */
+export interface Recipient {
+  id: UUID;
+  full_name: string;
+  phone_number: string;
+  is_active: boolean;
+}
 
 /** transactions.serializers.TransactionSerializer */
 export interface Transaction {
@@ -179,21 +199,26 @@ export interface Transaction {
   balance_before: DecimalString;
   balance_after: DecimalString;
   client: ClientSummary;
+  /** Set for transfers only. Both sides share the same reference. */
+  counterparty: Counterparty | null;
   wallet: UUID;
   performed_by: UserSummary;
   created_at: ISODateTime;
 }
 
-/** `POST /transactions/deposit/` and `/transactions/withdraw/` */
+/** `POST /transactions/deposit/`, `/transactions/withdraw/` and `/transactions/transfer/` */
 export interface OperationPayload {
   client_id: UUID;
+  /** Transfers only. */
+  recipient_id?: UUID;
   amount: DecimalString;
 }
 
 /** `POST /transactions/preview/`: figures of the recap, calculated by Django. Writes nothing. */
 export interface OperationPreview {
   client: ClientSummary;
-  transaction_type: TransactionType;
+  counterparty: Counterparty | null;
+  transaction_type: OperationType;
   amount: DecimalString;
   balance_before: DecimalString;
   balance_after: DecimalString;
@@ -210,9 +235,15 @@ export interface Statement {
   opening_balance: DecimalString;
   total_deposits: DecimalString;
   total_withdrawals: DecimalString;
+  total_transfers_in: DecimalString;
+  total_transfers_out: DecimalString;
+  /** Deposits and transfers received. */
+  total_in: DecimalString;
+  /** Withdrawals and transfers sent. */
+  total_out: DecimalString;
   closing_balance: DecimalString;
-  deposits_count: number;
-  withdrawals_count: number;
+  in_count: number;
+  out_count: number;
   count: number;
   generated_at: ISODateTime;
   generated_by: UserSummary;
@@ -226,6 +257,8 @@ export interface DailyActivity {
   date: ISODate;
   deposits: DecimalString;
   withdrawals: DecimalString;
+  transfers: DecimalString;
+  /** A transfer counts once. */
   count: number;
 }
 
@@ -241,12 +274,15 @@ export interface DashboardData {
   total_transactions: number;
   total_deposits: DecimalString;
   total_withdrawals: DecimalString;
-  /** Wallets total at midnight: opening + deposits − withdrawals = total_balance. */
+  total_transfers: DecimalString;
+  /** Wallets total at midnight: opening + deposits − withdrawals + net transfers = total_balance. */
   today_opening_balance: DecimalString;
   today_deposits: DecimalString;
   today_withdrawals: DecimalString;
   today_deposits_count: number;
   today_withdrawals_count: number;
+  /** Received minus sent, signed. Always zero for ADMIN: a transfer stays inside AKIBA. */
+  today_net_transfers: DecimalString;
   today_transactions: number;
   daily_activity: DailyActivity[];
   recent_clients: Client[];

@@ -206,7 +206,7 @@ export function ClientForm({
               <input type="checkbox" {...register("is_active")} className="mt-0.5 size-5 accent-[var(--royal)]" />
               <span>
                 <span className="block font-medium">Client actif</span>
-                <span className="block text-[13px] text-ink-soft">Un client désactivé ne peut plus faire de dépôt ni de retrait.</span>
+                <span className="block text-[13px] text-ink-soft">Un client désactivé ne peut plus faire ni recevoir aucune opération.</span>
               </span>
             </label>
           </Section>

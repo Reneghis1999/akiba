@@ -12,21 +12,30 @@ import { useClient } from "@/hooks/queries";
 import { useUrlState } from "@/hooks/use-url-state";
 import { formatPhone } from "@/lib/format";
 import { pushRecent } from "@/lib/recent-clients";
+import type { OperationType } from "@/types/api";
+
+/** `?type=` of the address. */
+const DEPOSIT = { operation: "DEPOSIT", title: "Nouveau dépôt" } as const;
+const START: Record<string, { operation: OperationType; title: string }> = {
+  DEPOSIT,
+  WITHDRAWAL: { operation: "WITHDRAWAL", title: "Nouveau retrait" },
+  TRANSFER: { operation: "TRANSFER_OUT", title: "Nouveau transfert" },
+};
 
 export function NewOperation() {
   const router = useRouter();
   const { params, set } = useUrlState();
   const clientId = params.get("client") ?? undefined;
-  const type = params.get("type") === "WITHDRAWAL" ? "WITHDRAWAL" : "DEPOSIT";
+  const type = START[params.get("type") ?? ""] ?? DEPOSIT;
   const client = useClient(clientId);
 
   return (
     <div className="max-w-[720px]">
-      <PageHeader title={type === "WITHDRAWAL" ? "Nouveau retrait" : "Nouveau dépôt"} crumbs={[{ label: "Transactions", href: "/dashboard/transactions" }, { label: "Nouvelle opération" }]} />
+      <PageHeader title={type.title} crumbs={[{ label: "Transactions", href: "/dashboard/transactions" }, { label: "Nouvelle opération" }]} />
 
       {!clientId ? (
         <section>
-          <h2 className="mb-2 text-[16px] font-semibold">Pour quel client ?</h2>
+          <h2 className="mb-2 text-[16px] font-semibold">{type.operation === "TRANSFER_OUT" ? "Quel client envoie l'argent ?" : "Pour quel client ?"}</h2>
           <ClientPicker autoFocus onSelect={(c) => set({ client: c.id })} listClassName="max-h-[52vh]" />
         </section>
       ) : client.isPending ? (
@@ -53,7 +62,7 @@ export function NewOperation() {
             <OperationFlow
               key={client.data.id}
               client={client.data}
-              initialType={type}
+              initialType={type.operation}
               onDone={(tx) => pushRecent(tx.client.id)}
               onNext={{ label: "Voir la fiche client", run: () => router.push(`/dashboard/clients/${client.data.id}`) }}
             />

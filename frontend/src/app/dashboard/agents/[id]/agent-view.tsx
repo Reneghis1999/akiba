@@ -90,7 +90,7 @@ export function AgentView({ id }: { id: string }) {
             ) : hasActivity(activity.data.daily_activity) ? (
               <ActivityChart data={activity.data.daily_activity} />
             ) : (
-              <EmptyState className="py-2" title="Aucun mouvement sur cette période" />
+              <EmptyState className="py-2" title="Aucun dépôt ni retrait sur cette période" />
             )}
           </Panel>
 
@@ -107,7 +107,7 @@ export function AgentView({ id }: { id: string }) {
             ) : recent.isError ? (
               <ErrorState className="mt-4" compact error={recent.error} onRetry={() => recent.refetch()} />
             ) : recent.data.results.length === 0 ? (
-              <EmptyState title="Aucune opération" description="Cette personne n'a encore enregistré ni dépôt ni retrait." />
+              <EmptyState title="Aucune opération" description="Cette personne n'a encore enregistré aucune opération." />
             ) : (
               <TransactionTable rows={recent.data.results} showAgent={false} />
             )}
@@ -123,9 +123,11 @@ export function AgentView({ id }: { id: string }) {
                   { label: "Opérations du jour", value: formatCount(activity.data.today_transactions) },
                   { label: "Déposé ce jour", value: formatAmount(activity.data.today_deposits) },
                   { label: "Retiré ce jour", value: formatAmount(activity.data.today_withdrawals) },
+                  { label: "Transféré ce jour", value: formatAmount(activity.data.today_transfers) },
                   { label: "Opérations au total", value: formatCount(activity.data.transactions_count) },
                   { label: "Dépôts cumulés", value: formatAmount(activity.data.deposits_total) },
                   { label: "Retraits cumulés", value: formatAmount(activity.data.withdrawals_total) },
+                  { label: "Transferts cumulés", value: formatAmount(activity.data.transfers_total) },
                   { label: "Clients enregistrés", value: formatCount(activity.data.clients_created) },
                   { label: "Dernière opération", value: activity.data.last_transaction_at ? formatDateTime(activity.data.last_transaction_at) : "Aucune" },
                 ]}

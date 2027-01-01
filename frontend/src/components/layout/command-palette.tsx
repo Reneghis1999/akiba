@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowDownLeft, ArrowUpRight, FileText, Loader2, Search, UserPlus, UserRound, Zap } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, FileText, Loader2, Search, UserPlus, UserRound, Zap } from "lucide-react";
 
 import { useClients } from "@/hooks/queries";
 import { useDebounced } from "@/hooks/use-debounced";
@@ -26,6 +26,7 @@ interface Item {
 const ACTIONS: Item[] = [
   { id: "deposit", group: "Aller à", title: "Nouveau dépôt", href: "/dashboard/transactions/new?type=DEPOSIT", icon: ArrowDownLeft },
   { id: "withdrawal", group: "Aller à", title: "Nouveau retrait", href: "/dashboard/transactions/new?type=WITHDRAWAL", icon: ArrowUpRight },
+  { id: "transfer", group: "Aller à", title: "Nouveau transfert", href: "/dashboard/transactions/new?type=TRANSFER", icon: ArrowRightLeft },
   { id: "client", group: "Aller à", title: "Nouveau client", href: "/dashboard/clients/new", icon: UserPlus },
   { id: "express", group: "Aller à", title: "Express", href: "/dashboard/express", icon: Zap },
   { id: "documents", group: "Aller à", title: "Documents", href: "/dashboard/documents", icon: FileText },

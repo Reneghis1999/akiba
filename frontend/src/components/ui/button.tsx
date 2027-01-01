@@ -4,7 +4,7 @@ import { Loader2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "withdrawal" | "outline" | "ghost" | "danger";
+type Variant = "primary" | "withdrawal" | "transfer" | "outline" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
 
 const base =
@@ -14,6 +14,7 @@ const base =
 const variants: Record<Variant, string> = {
   primary: "bg-royal text-paper hover:bg-royal-deep active:bg-royal-deep",
   withdrawal: "bg-brass text-paper hover:bg-brass-deep active:bg-brass-deep",
+  transfer: "bg-ink text-paper hover:bg-ink/85 active:bg-ink/85",
   outline: "border border-control bg-paper text-ink hover:bg-muted active:bg-muted",
   ghost: "text-ink hover:bg-muted active:bg-muted",
   danger: "bg-danger text-paper hover:bg-[#991b1b]",

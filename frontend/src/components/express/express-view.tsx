@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowLeft, ArrowUpRight, UserPlus } from "lucide-react";
+import { ArrowDownLeft, ArrowLeft, ArrowRightLeft, ArrowUpRight, UserPlus } from "lucide-react";
 
 import { ClientPicker } from "@/components/clients/client-picker";
 import { InactiveClientNotice, OperationFlow } from "@/components/transactions/operation-flow";
@@ -18,7 +18,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { cn } from "@/lib/cn";
 import { formatPhone } from "@/lib/format";
 import { getRecentServerSnapshot, getRecentSnapshot, pushRecent, subscribeRecent } from "@/lib/recent-clients";
-import type { Client, TransactionType } from "@/types/api";
+import type { Client, OperationType } from "@/types/api";
 
 const RECENT_SHOWN = 4;
 
@@ -31,16 +31,18 @@ function Key({ children, className }: { children: React.ReactNode; className?: s
   return <kbd className={cn("inline-grid h-6 min-w-6 place-items-center rounded-control border border-control px-1.5 font-sans text-[13px] font-medium", className)}>{children}</kbd>;
 }
 
+const KEYS: Record<string, OperationType | undefined> = { d: "DEPOSIT", r: "WITHDRAWAL", t: "TRANSFER_OUT" };
 const SHORTCUTS: [string, string][] = [
   ["/", "Chercher un client"],
   ["D", "Ouvrir un dépôt"],
   ["R", "Ouvrir un retrait"],
+  ["T", "Ouvrir un transfert"],
   ["Entrée", "Vérifier, puis confirmer"],
   ["Échap", "Abandonner la saisie"],
   ["N", "Client suivant"],
 ];
 
-function Workspace({ client, operation, onOperation, onLeave }: { client: Client; operation: TransactionType | null; onOperation: (t: TransactionType | null) => void; onLeave: () => void }) {
+function Workspace({ client, operation, onOperation, onLeave }: { client: Client; operation: OperationType | null; onOperation: (t: OperationType | null) => void; onLeave: () => void }) {
   const wallet = useWallet(client.id);
   const history = useTransactions({ client: client.id, page: 1, page_size: 5 });
 
@@ -81,12 +83,15 @@ function Workspace({ client, operation, onOperation, onLeave }: { client: Client
             onNext={{ label: "Client suivant", run: onLeave }}
           />
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3 @min-[640px]:grid-cols-3">
             <Button size="lg" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("DEPOSIT")} aria-keyshortcuts="D">
               <ArrowDownLeft className="size-6" aria-hidden /> Dépôt <Key className="ml-auto border-white/50 max-lg:hidden">D</Key>
             </Button>
             <Button size="lg" variant="withdrawal" className="h-20 justify-start px-4 text-[20px] sm:px-5" onClick={() => onOperation("WITHDRAWAL")} aria-keyshortcuts="R">
               <ArrowUpRight className="size-6" aria-hidden /> Retrait <Key className="ml-auto border-white/50 max-lg:hidden">R</Key>
+            </Button>
+            <Button size="lg" variant="transfer" className="h-20 justify-start px-4 text-[20px] max-sm:h-14 sm:px-5 @max-[640px]:col-span-2" onClick={() => onOperation("TRANSFER_OUT")} aria-keyshortcuts="T">
+              <ArrowRightLeft className="size-6" aria-hidden /> Transfert <Key className="ml-auto border-white/50 max-lg:hidden">T</Key>
             </Button>
           </div>
         )}
@@ -121,7 +126,7 @@ export function ExpressView() {
   const clientId = params.get("client") ?? undefined;
   const selected = useClient(clientId);
   const searchRef = useRef<HTMLInputElement>(null);
-  const [operation, setOperation] = useState<TransactionType | null>(null);
+  const [operation, setOperation] = useState<OperationType | null>(null);
 
   const recent = useSyncExternalStore(subscribeRecent, getRecentSnapshot, getRecentServerSnapshot);
   const recentIds = recent.slice(0, RECENT_SHOWN).map((r) => r.id);
@@ -163,9 +168,9 @@ export function ExpressView() {
       } else if (k === "n" && clientId) {
         e.preventDefault();
         leave();
-      } else if ((k === "d" || k === "r") && canOperate && !operation) {
+      } else if (KEYS[k] && canOperate && !operation) {
         e.preventDefault();
-        setOperation(k === "d" ? "DEPOSIT" : "WITHDRAWAL");
+        setOperation(KEYS[k]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -193,7 +198,7 @@ export function ExpressView() {
           {!clientId ? (
             <div className="border-t-2 border-ink pt-5">
               <h2 className="text-[20px] font-semibold">Choisissez un client</h2>
-              <p className="mt-1 max-w-md text-ink-soft">Son solde, ses dernières opérations et les boutons de dépôt et de retrait s&apos;affichent ici.</p>
+              <p className="mt-1 max-w-md text-ink-soft">Son solde, ses dernières opérations et les boutons d&apos;opération s&apos;affichent ici.</p>
               <dl className="mt-6 grid max-w-md grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2.5">
                 {SHORTCUTS.map(([k, label]) => (
                   <div key={k} className="contents">

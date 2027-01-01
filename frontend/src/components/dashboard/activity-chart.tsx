@@ -17,10 +17,10 @@ const longDay = fmt({ weekday: "long", day: "numeric", month: "long" });
 const shortDay = fmt({ day: "numeric", month: "short" });
 const dayNumber = fmt({ day: "numeric" });
 
-export const hasActivity = (data: DailyActivity[] | undefined): data is DailyActivity[] => !!data?.some((d) => d.count > 0);
+export const hasActivity = (data: DailyActivity[] | undefined): data is DailyActivity[] => !!data?.some((d) => Number(d.deposits) > 0 || Number(d.withdrawals) > 0);
 
 /**
- * Daily flows around a zero line: deposits rise, withdrawals fall, on one scale.
+ * Cash in and out of the counter, around a zero line: deposits rise, withdrawals fall, on one scale.
  * The line above the plot always spells out the selected day, so nothing depends
  * on hovering or on colour. Numbers are only used to size the bars.
  */
@@ -39,6 +39,9 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
   const lines: number[] = [];
   for (let v = top; v >= -bottom; v -= step) lines.push(v);
 
+  // A transfer moves no cash: it is told in words, without a bar.
+  const transfers = data.some((d) => Number(d.transfers) > 0);
+
   const move = (delta: number) => setSelected((s) => Math.max(0, Math.min(data.length - 1, s + delta)));
 
   return (
@@ -52,6 +55,11 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
           <span className="tabular inline-flex items-center gap-1.5">
             <span aria-hidden className="h-3 w-2 bg-[var(--chart-withdrawal)]" /> Retraits <strong className="font-semibold">{formatAmount(day.withdrawals)}</strong>
           </span>
+          {transfers && (
+            <span className="tabular">
+              Transferts <strong className="font-semibold">{formatAmount(day.transfers)}</strong>
+            </span>
+          )}
           <span className="tabular text-ink-soft">{plural(day.count, "opération")}</span>
         </span>
         <button type="button" onClick={() => setTable((t) => !t)} aria-pressed={table} className="text-[13px] font-medium text-royal underline-offset-4 hover:underline max-lg:-my-3 max-lg:py-3">
@@ -71,6 +79,7 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
                 <Th right movement="withdrawal">
                   Retraits
                 </Th>
+                {transfers && <Th right>Transferts</Th>}
                 <Th right>Opérations</Th>
               </tr>
             </thead>
@@ -80,6 +89,7 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
                   <Td className="h-9 whitespace-nowrap">{shortDay(d.date)}</Td>
                   <Td right movement="deposit" className="h-9 whitespace-nowrap">{formatAmount(d.deposits)}</Td>
                   <Td right movement="withdrawal" className="h-9 whitespace-nowrap">{formatAmount(d.withdrawals)}</Td>
+                  {transfers && <Td right className="h-9 whitespace-nowrap">{formatAmount(d.transfers)}</Td>}
                   <Td right className="h-9">{formatCount(d.count)}</Td>
                 </tr>
               ))}
@@ -94,7 +104,7 @@ export function ActivityChart({ data }: { data: DailyActivity[] }) {
           aria-valuemin={1}
           aria-valuemax={data.length}
           aria-valuenow={selected + 1}
-          aria-valuetext={`${longDay(day.date)} : dépôts ${formatAmount(day.deposits)}, retraits ${formatAmount(day.withdrawals)}`}
+          aria-valuetext={`${longDay(day.date)} : dépôts ${formatAmount(day.deposits)}, retraits ${formatAmount(day.withdrawals)}${transfers ? `, transferts ${formatAmount(day.transfers)}` : ""}`}
           onKeyDown={(e) => {
             const delta = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -data.length, End: data.length }[e.key];
             if (delta === undefined) return;

@@ -22,7 +22,7 @@ const plexMono = localFont({
 
 export const metadata: Metadata = {
   title: { default: "AKIBA", template: "%s · AKIBA" },
-  description: "Application interne AKIBA : clients, wallets, dépôts et retraits. Accès réservé au personnel.",
+  description: "Application interne AKIBA : clients, wallets, dépôts, retraits et transferts. Accès réservé au personnel.",
   applicationName: "AKIBA",
   robots: { index: false, follow: false },
 };

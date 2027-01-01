@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, UserPlus } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, UserPlus } from "lucide-react";
 
 import { AgentFilter } from "@/components/agents/agent-filter";
 import { AgentLabel } from "@/components/transactions/agent-label";
@@ -47,6 +47,9 @@ function OperationShortcuts({ client }: { client: Client }) {
       </Link>
       <Link href={`/dashboard/transactions/new?type=WITHDRAWAL&client=${client.id}`} aria-label={`Retrait pour ${client.full_name}`} title="Retrait" className={cn(link, "text-brass hover:bg-brass-wash")}>
         <ArrowUpRight className="size-4" aria-hidden />
+      </Link>
+      <Link href={`/dashboard/transactions/new?type=TRANSFER&client=${client.id}`} aria-label={`Transfert depuis ${client.full_name}`} title="Transfert" className={cn(link, "text-ink hover:bg-muted")}>
+        <ArrowRightLeft className="size-4" aria-hidden />
       </Link>
     </span>
   );

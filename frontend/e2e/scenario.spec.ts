@@ -8,6 +8,8 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
   test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required");
   let agent!: Awaited<ReturnType<typeof createAgent>>;
   let client!: Awaited<ReturnType<typeof createClient>>;
+  /** Registered by the administrator: outside the agent's portfolio. */
+  let outsider!: Awaited<ReturnType<typeof createClient>>;
   const wallet = page.getByRole("region", { name: "Wallet" });
 
   await test.step("ADMIN signs in and sees the overview", async () => {
@@ -18,7 +20,8 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await expect(page.getByRole("region", { name: "Position du jour" })).toContainText("Solde total");
   });
 
-  await test.step("ADMIN creates an agent, then signs out", async () => {
+  await test.step("ADMIN registers a client and creates an agent, then signs out", async () => {
+    outsider = await createClient(page, "ailleurs");
     agent = await createAgent(page);
     await logout(page);
   });
@@ -136,6 +139,42 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await expect(day).toContainText(amount(75_000));
   });
 
+  await test.step("transfer of 20 000 FCFA to the client of someone else, found by phone number only", async () => {
+    await page.goto(`/dashboard/clients/${client.id}`);
+    await wallet.getByRole("link", { name: "Transfert" }).click();
+    const search = page.getByRole("combobox", { name: "Bénéficiaire" });
+    await search.fill(outsider.last);
+    await expect(page.getByText("tapez son numéro de téléphone complet")).toBeVisible();
+    await search.fill(outsider.phone);
+    await expect(page.getByRole("option", { name: new RegExp(outsider.name) })).toBeVisible();
+    await expect(page.getByRole("option")).not.toContainText("FCFA");
+    await search.press("Enter");
+    await page.getByLabel("Montant du transfert").fill("20000");
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: `Transfert à ${outsider.name}` })).toBeVisible();
+    await page.waitForTimeout(600);
+    await page.getByRole("button", { name: /Confirmer le transfert de/ }).click();
+    await expect(page.getByRole("heading", { name: "Transfert enregistré" })).toBeVisible();
+    await page.getByRole("link", { name: "Voir et imprimer le reçu" }).click();
+    const sheet = page.getByRole("article", { name: /^Reçu AKB-/ });
+    await expect(sheet).toContainText("Reçu de transfert");
+    await expect(sheet).toContainText(outsider.name);
+    await expect(sheet).toContainText(amount(55_000));
+  });
+
+  await test.step("the transfer is in the history and the day still adds up", async () => {
+    await page.goto(`/dashboard/clients/${client.id}`);
+    await expect(wallet).toContainText(amount(55_000));
+    await expect(page.getByRole("table", { name: "Opérations" }).getByRole("row").nth(1)).toContainText(`Transfert à ${outsider.name}`);
+    await page.goto("/dashboard");
+    const day = page.getByRole("region", { name: "Position du jour" });
+    await expect(day).toContainText(/Transferts\s*−\s*20\s000/);
+    await expect(day).toContainText(amount(55_000));
+    // The agent can send money to this client, and still has no access to the file.
+    await page.goto(`/dashboard/clients/${outsider.id}`);
+    await expect(page.getByText("Ressource introuvable.")).toBeVisible();
+  });
+
   await test.step("AGENT has no access to accounts", async () => {
     await expect(page.getByRole("link", { name: "Agents" })).toHaveCount(0);
     await page.goto("/dashboard/agents");
@@ -155,6 +194,9 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await login(other, agent);
 
     await login(page, ADMIN);
+    await page.goto(`/dashboard/clients/${outsider.id}`);
+    await expect(wallet).toContainText(amount(20_000));
+    await expect(page.getByRole("table", { name: "Opérations" }).getByRole("row").nth(1)).toContainText(`Transfert de ${client.name}`);
     await page.goto(`/dashboard/agents?q=${encodeURIComponent(agent.email)}`);
     await page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first().click();
     await page.getByRole("button", { name: "Nouveau mot de passe" }).click();
@@ -177,6 +219,6 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
 
     await login(page, { email: agent.email, password: renewed });
     await page.goto(`/dashboard/clients/${client.id}`);
-    await expect(wallet).toContainText(amount(75_000));
+    await expect(wallet).toContainText(amount(55_000));
   });
 });

@@ -1,16 +1,19 @@
 import { api } from "./api";
-import type { OperationPayload, OperationPreview, Paginated, Transaction, TransactionType } from "@/types/api";
+import type { OperationPayload, OperationPreview, OperationType, Paginated, Transaction } from "@/types/api";
 
 export const TRANSACTIONS_PAGE_SIZE = 10;
+
+/** TRANSFER covers both sides. */
+export type TransactionTypeFilter = "DEPOSIT" | "WITHDRAWAL" | "TRANSFER";
 
 export interface TransactionFilters {
   page?: number;
   page_size?: number;
-  type?: TransactionType;
+  type?: TransactionTypeFilter;
   client?: string;
   /** Agent UUID — honoured for ADMIN only. */
   performed_by?: string;
-  /** Reference, client name or phone. */
+  /** Reference, name or phone of the client, name of the other client of a transfer. */
   search?: string;
   /** Inclusive local dates (YYYY-MM-DD, Africa/Lome). */
   created_after?: string;
@@ -37,16 +40,22 @@ export const listTransactions = (filters: TransactionFilters = {}, signal?: Abor
 export const getTransaction = (id: string) => api<Transaction>(`transactions/${id}`);
 
 /** `POST /api/v1/transactions/preview/`: same checks as the operation, returns both balances, writes nothing. */
-export const previewOperation = (type: TransactionType, payload: OperationPayload) =>
+export const previewOperation = (type: OperationType, payload: OperationPayload) =>
   api<OperationPreview>("transactions/preview", { method: "POST", body: { ...payload, transaction_type: type } });
 
+const ENDPOINT: Record<OperationType, string> = {
+  DEPOSIT: "transactions/deposit",
+  WITHDRAWAL: "transactions/withdraw",
+  TRANSFER_OUT: "transactions/transfer",
+};
+
 /**
- * `POST /api/v1/transactions/deposit/` or `/withdraw/`.
- * Django locks the wallet, checks the balance and writes the record atomically.
+ * `POST /api/v1/transactions/deposit/`, `/withdraw/` or `/transfer/`.
+ * Django locks the wallet (both of them for a transfer), checks the balance and writes the record atomically.
  * The idempotency key makes a retried or double-clicked submission harmless.
  */
-export const performOperation = (type: TransactionType, payload: OperationPayload, idempotencyKey: string) =>
-  api<Transaction>(type === "DEPOSIT" ? "transactions/deposit" : "transactions/withdraw", {
+export const performOperation = (type: OperationType, payload: OperationPayload, idempotencyKey: string) =>
+  api<Transaction>(ENDPOINT[type], {
     method: "POST",
     body: payload,
     idempotencyKey,

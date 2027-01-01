@@ -25,7 +25,7 @@ python3 .claude/skills/ui-ux-pro-max/scripts/search.py "banking financial operat
 ## 2. Couleurs
 
 Idée directrice : **les deux couleurs de la marque sont les deux opérations du métier.**
-Un dépôt est bleu, un retrait est laiton, partout : bouton, tableau, graphique, reçu.
+Un dépôt est bleu, un retrait est laiton, un transfert est encre, partout : bouton, onglet, reçu.
 L'agent sait ce qu'il est en train de confirmer avant d'avoir lu. Un retrait n'est pas une
 erreur, il n'est donc jamais rouge ; le couple bleu/laiton reste distinct pour les
 daltoniens (ΔE 29 en protanopie, seuil 8), ce que vert/rouge ne garantit pas.
@@ -79,11 +79,14 @@ Tout mouvement s'écrit de la même façon, de la vue d'ensemble au reçu imprim
 
 ```
 solde avant  + dépôt      = solde après        (opération, détail, reçu)
-ouverture    + dépôts  − retraits  = clôture   (journée, relevé)
+ouverture    + dépôts  − retraits  = solde     (journée)
+ouverture    + entrées − sorties   = clôture   (relevé)
 ```
 
 C'est le contrôle que fait un caissier. Il remplace la rangée de cartes d'indicateurs.
-Ses cases dépôt et retrait portent la teinte des colonnes du tableau. Chaque terme vient de
+Ses cases portent la teinte des colonnes du tableau : bleu pour ce qui entre, laiton pour ce qui sort.
+La journée d'un agent prend un cinquième terme, **Transferts**, seulement si de l'argent est passé chez
+le client d'un autre agent. Chaque terme vient de
 l'API ; le frontend ne calcule aucun solde. Sur les documents (`sheet`), elle suit le tracé du PDF.
 
 ### Connexion
@@ -98,14 +101,17 @@ seulement : première connexion, mot de passe oublié.
 * **Section** (`Panel`) : titre posé sur un filet d'encre de 2 px, contenu à même la page.
   Ni cadre, ni carte, ni ombre.
 * **Tableau** : en-tête `rail`, lignes de 44 px, filets horizontaux seuls, ligne cliquable avec un
-  vrai lien. Les mouvements ont **deux colonnes de montant, Dépôt et Retrait**, teintées sur toute
+  vrai lien. Les mouvements ont **deux colonnes de montant, Entrée et Sortie**, teintées sur toute
   la hauteur ; l'unité FCFA est écrite dans l'en-tête. Le type est aussi dit aux lecteurs d'écran.
   Quand la place manque, l'agent puis la référence s'effacent, puis le tableau devient une liste de
   deux lignes.
-* **Opération** : toute la zone de saisie prend la couleur de l'opération. Le choix Dépôt / Retrait
+* **Opération** : toute la zone de saisie prend la couleur de l'opération. Le choix Dépôt / Retrait / Transfert
   est un onglet joint à la zone. Vérifier, puis confirmer : les deux boutons gardent cette couleur et
   le second reprend le montant. Il ignore les clics réflexes pendant une demi-seconde.
-* **Bouton** : une seule action principale par écran, hors du couple Dépôt / Retrait. Hauteur 40 px,
+* **Transfert** : encre sur blanc, parce qu'aucune espèce ne passe au guichet. Le bénéficiaire se choisit
+  avant le montant ; le récapitulatif montre les deux noms et les deux numéros. Dans les tableaux, il
+  garde la colonne Entrée ou Sortie de chaque client, avec le nom de l'autre.
+* **Bouton** : une seule action principale par écran, hors du trio Dépôt / Retrait / Transfert. Hauteur 40 px,
   48 px au guichet, 44 px au moins sur mobile.
 * **Champ** : libellé visible, aide sous le champ, erreur reliée par `aria-describedby`,
   résumé d'erreurs focalisable après un envoi refusé. Mot de passe : affichable, collable.
@@ -123,7 +129,7 @@ la personne connectée et **Se déconnecter** en clair, car les postes sont part
 ouverte est un onglet blanc qui rejoint la page. En dessous de 1024 px, la couverture se replie en une
 bande haute (recherche) et une barre basse à cinq entrées, avec les mêmes onglets.
 Retour vers les écrans parents au-dessus du titre, dès le deuxième niveau.
-Raccourcis du guichet : `/` rechercher, `D` dépôt, `R` retrait, `N` client suivant.
+Raccourcis du guichet : `/` rechercher, `D` dépôt, `R` retrait, `T` transfert, `N` client suivant.
 
 ## 7. À ne pas faire
 

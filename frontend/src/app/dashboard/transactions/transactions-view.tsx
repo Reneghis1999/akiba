@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, UserRound, X } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, UserRound, X } from "lucide-react";
 
 import { AgentFilter } from "@/components/agents/agent-filter";
 import { ClientPicker } from "@/components/clients/client-picker";
@@ -21,7 +21,7 @@ import { useUrlState } from "@/hooks/use-url-state";
 import { dayKey } from "@/lib/format";
 import { matchPreset, PERIOD_LABEL, presetPeriod, type PeriodPreset } from "@/lib/periods";
 import { useSession } from "@/providers/session-provider";
-import type { TransactionType } from "@/types/api";
+import type { TransactionTypeFilter } from "@/lib/transactions";
 
 const PAGE_SIZE = 15;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,7 +34,7 @@ export function TransactionsView() {
 
   const page = Math.max(1, Number(params.get("page")) || 1);
   const rawType = params.get("type");
-  const type = rawType === "DEPOSIT" || rawType === "WITHDRAWAL" ? rawType : "ALL";
+  const type = rawType === "DEPOSIT" || rawType === "WITHDRAWAL" || rawType === "TRANSFER" ? rawType : "ALL";
   const agent = params.get("agent") ?? "";
   const clientId = params.get("client") ?? undefined;
   const from = DATE.test(params.get("from") ?? "") ? params.get("from")! : "";
@@ -84,6 +84,9 @@ export function TransactionsView() {
         title="Transactions"
         actions={
           <>
+            <ButtonLink href="/dashboard/transactions/new?type=TRANSFER" variant="transfer" className="max-sm:order-last max-sm:basis-full">
+              <ArrowRightLeft className="size-4" aria-hidden /> Transfert
+            </ButtonLink>
             <ButtonLink href="/dashboard/transactions/new?type=WITHDRAWAL" variant="withdrawal">
               <ArrowUpRight className="size-4" aria-hidden /> Retrait
             </ButtonLink>
@@ -99,11 +102,12 @@ export function TransactionsView() {
         <Segmented
           label="Type d'opération"
           value={type}
-          onChange={(v: "ALL" | TransactionType) => set({ type: v === "ALL" ? null : v, page: null })}
+          onChange={(v: "ALL" | TransactionTypeFilter) => set({ type: v === "ALL" ? null : v, page: null })}
           options={[
             { value: "ALL", label: "Tout" },
             { value: "DEPOSIT", label: "Dépôts" },
             { value: "WITHDRAWAL", label: "Retraits" },
+            { value: "TRANSFER", label: "Transferts" },
           ]}
         />
         <Select

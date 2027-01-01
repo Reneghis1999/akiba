@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, FileText, Pencil } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, FileText, Pencil } from "lucide-react";
 
 import { AgentLabel } from "@/components/transactions/agent-label";
 import { TransactionTable } from "@/components/transactions/transaction-table";
@@ -17,13 +17,14 @@ import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { useClient, useTransactions } from "@/hooks/queries";
 import { DOCUMENT_LABEL, formatDate, formatDateTime, formatPhone, formatPlainDate, GENDER_LABEL } from "@/lib/format";
-import type { TransactionType } from "@/types/api";
+import type { TransactionTypeFilter } from "@/lib/transactions";
 
 const PAGE_SIZE = 10;
+const EMPTY = { ALL: "Aucune opération", DEPOSIT: "Aucun dépôt", WITHDRAWAL: "Aucun retrait", TRANSFER: "Aucun transfert" };
 
 function History({ clientId }: { clientId: string }) {
   const [page, setPage] = useState(1);
-  const [type, setType] = useState<"ALL" | TransactionType>("ALL");
+  const [type, setType] = useState<"ALL" | TransactionTypeFilter>("ALL");
   const history = useTransactions({ client: clientId, page, page_size: PAGE_SIZE, type: type === "ALL" ? undefined : type });
 
   return (
@@ -42,6 +43,7 @@ function History({ clientId }: { clientId: string }) {
             { value: "ALL", label: "Tout" },
             { value: "DEPOSIT", label: "Dépôts" },
             { value: "WITHDRAWAL", label: "Retraits" },
+            { value: "TRANSFER", label: "Transferts" },
           ]}
         />
       }
@@ -51,7 +53,7 @@ function History({ clientId }: { clientId: string }) {
       ) : history.isError ? (
         <ErrorState className="mt-4" error={history.error} onRetry={() => history.refetch()} />
       ) : history.data.results.length === 0 ? (
-        <EmptyState title={type === "ALL" ? "Aucune opération" : type === "DEPOSIT" ? "Aucun dépôt" : "Aucun retrait"} description="Les opérations de ce client s'afficheront ici." />
+        <EmptyState title={EMPTY[type]} description="Les opérations de ce client s'afficheront ici." />
       ) : (
         <>
           <TransactionTable rows={history.data.results} showClient={false} dimmed={history.isPlaceholderData} />
@@ -83,7 +85,7 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
     );
 
   const c = client.data;
-  const operation = (type: TransactionType) => `/dashboard/transactions/new?type=${type}&client=${c.id}`;
+  const operation = (type: TransactionTypeFilter) => `/dashboard/transactions/new?type=${type}&client=${c.id}`;
 
   return (
     <>
@@ -116,7 +118,10 @@ export default function ClientPage({ params }: { params: Promise<{ id: string }>
               <p className="text-[13px] text-ink-soft">Mis à jour le {formatDateTime(c.wallet.updated_at)}</p>
             </div>
             {c.is_active ? (
-              <div className="flex gap-2 max-sm:w-full">
+              <div className="flex flex-wrap gap-2 max-sm:w-full">
+                <ButtonLink href={operation("TRANSFER")} variant="transfer" size="lg" className="max-sm:order-last max-sm:basis-full">
+                  <ArrowRightLeft className="size-5" aria-hidden /> Transfert
+                </ButtonLink>
                 <ButtonLink href={operation("WITHDRAWAL")} variant="withdrawal" size="lg" className="max-sm:flex-1">
                   <ArrowUpRight className="size-5" aria-hidden /> Retrait
                 </ButtonLink>
