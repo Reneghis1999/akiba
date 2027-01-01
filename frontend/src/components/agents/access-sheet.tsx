@@ -17,7 +17,7 @@ export function AccessSheet({ agent, password, onDone }: { agent: Agent; passwor
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(`AKIBA\nAdresse : ${address}\nEmail : ${agent.email}\nMot de passe : ${password}`);
+      await navigator.clipboard.writeText(`AKIBA\nAdresse : ${address}\nEmail : ${agent.email}\nMot de passe provisoire : ${password}`);
       setCopied("yes");
     } catch {
       setCopied("failed");
@@ -27,14 +27,14 @@ export function AccessSheet({ agent, password, onDone }: { agent: Agent; passwor
   return (
     <div ref={text} tabIndex={-1} className="outline-none">
       <p>
-        Remettez ces accès à {agent.full_name}. Le mot de passe ne sera plus affiché après la fermeture de cette fenêtre.
+        Remettez ces accès à {agent.full_name}, qui choisira son propre mot de passe à la connexion. Celui-ci ne sera plus affiché après la fermeture de cette fenêtre.
       </p>
       <DataList
         className="mt-4 border-t-2 border-ink"
         items={[
           { label: "Adresse", value: address },
           { label: "Email", value: agent.email },
-          { label: "Mot de passe", value: password, mono: true },
+          { label: "Mot de passe provisoire", value: password, mono: true },
         ]}
       />
       <p role="status" className="min-h-5 text-[13px] text-ink-soft">

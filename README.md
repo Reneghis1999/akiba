@@ -13,7 +13,7 @@ l'argent d'un client à un autre. Les administrateurs supervisent l'ensemble de 
 
 | Domaine | Ce qui est livré |
 |---|---|
-| Authentification | JWT en cookies `httpOnly` (accès 15 min, refresh 24 h avec rotation et liste noire), déconnexion qui révoque la session, tentatives limitées par compte et pour le serveur |
+| Authentification | JWT en cookies `httpOnly`, mot de passe choisi par chacun à sa première connexion, déconnexion automatique après 15 minutes sans activité, tentatives limitées par compte et par connexion internet |
 | Vue d'ensemble | position du jour (ouverture + dépôts − retraits = solde), volumes de 14 jours, dernières opérations, derniers clients ; journée comptable Africa/Lomé |
 | Clients | création avec ouverture automatique du wallet à 0 FCFA, recherche, filtres, modification limitée (identité et pièce verrouillées) |
 | Transactions | dépôt et retrait vérifiés par le serveur avant confirmation, atomiques, idempotents, immuables, référence `AKB-XXXXXXXXXX` |
@@ -131,13 +131,15 @@ Avec Docker, un seul fichier : `.env` à la racine (modèle : `.env.example`). S
 |---|---|---|
 | `AKIBA_ADMIN_EMAIL` / `PASSWORD` / `FIRST_NAME` / `LAST_NAME` | vide | premier administrateur, créé s'il n'existe pas |
 | `POSTGRES_DB` / `USER` / `PASSWORD` | `akiba` | base de données |
-| `DJANGO_SECRET_KEY` | clé de dev | **obligatoire** en production |
+| `DJANGO_SECRET_KEY` | clé de dev | **obligatoire** en production, aléatoire, 32 caractères au moins |
 | `DJANGO_DEBUG` | `True` | `False` en production |
 | `DJANGO_ALLOWED_HOSTS` | `localhost,127.0.0.1,backend` | hôtes acceptés par Django |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` / `CORS_ALLOWED_ORIGINS` | `http://localhost:3000,…` | origines de confiance |
 | `DJANGO_SECURE_SSL_REDIRECT` | `True` si `DEBUG=False` | redirection HTTPS par Django |
-| `JWT_ACCESS_MINUTES` / `JWT_REFRESH_HOURS` | `15` / `24` | durée des jetons |
-| `AKIBA_LOGIN_THROTTLE` / `AKIBA_LOGIN_SERVER_THROTTLE` | `10/min` / `60/min` | tentatives de connexion par compte / au total |
+| `JWT_ACCESS_MINUTES` / `JWT_REFRESH_HOURS` | `15` / `1` | durée des jetons ; le second est renouvelé tant qu'AKIBA sert |
+| `JWT_SESSION_HOURS` | `12` | durée totale d'une session, même utilisée sans arrêt |
+| `AKIBA_LOGIN_THROTTLE` / `AKIBA_LOGIN_HOURLY_THROTTLE` | `10/min` / `40/hour` | tentatives de connexion par compte |
+| `AKIBA_LOGIN_ADDRESS_THROTTLE` | `30/min` | tentatives depuis une même connexion internet |
 | `AKIBA_RECIPIENT_PHONE_THROTTLE` | `30/min` | recherches d'un bénéficiaire par numéro complet, par agent |
 | `AKIBA_MAX_OPERATION_AMOUNT` | `10000000` | plafond d'une opération (FCFA) |
 | `AKIBA_API_URL` (frontend) | `http://backend:8000` sous Docker | adresse de Django, lue par le serveur Next.js seulement |
@@ -169,13 +171,14 @@ docker compose exec backend python manage.py createsuperuser
 
 ## Comptes des agents
 
-L'administrateur ouvre *Agents → Nouvel agent*, saisit le nom, l'email et un mot de passe, puis remet
-à la personne les accès affichés (adresse, email, mot de passe). L'agent se connecte sur la même
-adresse et travaille aussitôt : clients, dépôts, retraits, documents. Il ne voit que ses clients et
-n'a pas accès aux comptes.
+L'administrateur ouvre *Agents → Nouvel agent*, saisit le nom, l'email et un mot de passe provisoire,
+puis remet à la personne les accès affichés. À sa première connexion, l'agent choisit son propre mot de
+passe, que personne d'autre ne connaît, et travaille aussitôt : clients, dépôts, retraits, documents.
+Il ne voit que ses clients et n'a pas accès aux comptes.
 
 * **Mot de passe oublié** : *Agents → la personne → Nouveau mot de passe*. L'ancien cesse de
-  fonctionner et ses sessions ouvertes sont fermées.
+  fonctionner, ses sessions sont fermées, et il en choisit un nouveau en revenant.
+* **Changer le sien** : *Profil → Changer mon mot de passe*, pour tous, administrateurs compris.
 * **Départ** : *Désactiver*. L'accès est coupé aussitôt, l'historique reste à son nom.
 
 ## API
@@ -187,6 +190,7 @@ schéma OpenAPI brut : `/api/schema/`. Santé : `/api/health/`.
 |---|---|---|
 | POST | `auth/login/` · `auth/refresh/` · `auth/logout/` | public |
 | GET | `auth/me/` | connecté |
+| POST | `auth/password/` (son propre mot de passe, ferme ses autres sessions) | connecté |
 | GET, POST | `users/` | ADMIN |
 | GET, PATCH | `users/{id}/` | ADMIN |
 | GET | `users/{id}/activity/` | ADMIN |
@@ -206,7 +210,7 @@ Dépôt et retrait : corps `{"client_id": "<uuid>", "amount": "15000.00"}` et en
 facultatif `Idempotency-Key: <uuid>`. Un renvoi avec la même clé renvoie la transaction
 d'origine (`200`, en-tête `Idempotent-Replayed: true`) ; la même clé avec un autre contenu
 est refusée (`409 idempotency_conflict`). Les refus métier portent un `code` stable
-(`insufficient_funds`, `client_inactive`, `duplicate_client`, `self_deactivation`,
+(`password_change_required`, `insufficient_funds`, `client_inactive`, `duplicate_client`, `self_deactivation`,
 `last_admin`…).
 
 Transfert : même corps avec `"recipient_id": "<uuid>"`. AKIBA écrit deux transactions liées, une
@@ -249,18 +253,34 @@ AKIBA_ADMIN_EMAIL=admin@akiba.local AKIBA_ADMIN_PASSWORD='…' npm run test:e2e
 
 | Suite | Contenu |
 |---|---|
-| Backend (107 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, transferts, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
-| Frontend (34 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle |
-| Bout en bout (13 tests) | journée complète d'un guichet (de la création de l'agent au transfert et au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, quatre largeurs d'écran |
+| Backend (118 tests, PostgreSQL) | authentification, droits, clients et unicité, wallets, dépôts, retraits, transferts, solde insuffisant, **concurrence**, idempotence, immuabilité en SQL, historique, tableau de bord, reçus, relevés |
+| Frontend (39 tests) | montants, dates, périodes, échelle du graphique, erreurs de l'API, navigation par rôle, inactivité, politique de sécurité |
+| Bout en bout (17 tests) | journée complète d'un guichet (de la création de l'agent au transfert et au retrait refusé), accès, formulaires, coupure réseau, agent désactivé, mot de passe, inactivité, protections du navigateur, quatre largeurs d'écran |
 
 Les tests de bout en bout créent de vrais clients et de vraies opérations, impossibles à
 supprimer : ne les lancez jamais sur une base de production.
 
 ## Sécurité
 
+**Comptes et sessions**
+
 * Mots de passe hachés par Django (PBKDF2), 10 caractères au moins, validateurs activés.
-* Compte désactivé : sessions révoquées, accès coupé à la requête suivante.
+* Un mot de passe remis par un administrateur n'ouvre rien d'autre que son remplacement.
+* Une session se ferme après 15 minutes sans activité (avertissement une minute avant), après 1 heure
+  navigateur fermé, et après 12 heures dans tous les cas.
+* Compte désactivé ou mot de passe changé : sessions révoquées, accès coupé à la requête suivante.
+* Essais de mot de passe limités par compte (par minute et par heure) et par connexion internet. Chaque
+  connexion, refus et changement est journalisé (`akiba.security`), sans email ni mot de passe.
+
+**Navigateur et serveur**
+
 * Cookies `httpOnly`, `SameSite=Lax`, `Secure` en production ; origine vérifiée sur chaque écriture.
+* *Content Security Policy* stricte : seuls les scripts d'AKIBA s'exécutent, aucune donnée ne part
+  ailleurs, aucune page ne s'affiche dans un autre site.
+* Django n'est jamais exposé ; les conteneurs de production tournent sans privilège.
+
+**Argent**
+
 * Montants en `Decimal` ; contraintes SQL : solde ≥ 0, montant > 0,
   `balance_after = balance_before ± amount`.
 * Transactions immuables, garanti par le modèle **et** par un trigger PostgreSQL.

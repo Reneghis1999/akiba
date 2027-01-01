@@ -18,11 +18,11 @@ export async function login(email: string, password: string): Promise<{ user: Lo
   return readResponse(response);
 }
 
-export async function logout(): Promise<void> {
+/** False when the server was not reached: the cookies are httpOnly, so the session is still open. */
+export async function logout(): Promise<boolean> {
   try {
-    await fetch("/api/session", { method: "DELETE", credentials: "same-origin" });
+    return (await fetch("/api/session", { method: "DELETE", credentials: "same-origin" })).ok;
   } catch {
-    // Cookies are httpOnly: if the call fails the proxy still guards the routes
-    // and the next API call will fail with session_expired.
+    return false;
   }
 }

@@ -91,10 +91,19 @@ l'API ; le frontend ne calcule aucun solde. Sur les documents (`sheet`), elle su
 
 ### Connexion
 
-Le registre fermé : la couverture est à la même place et à la même largeur qu'une fois connecté.
-Le formulaire est l'étiquette collée dessus, avec son filet intérieur. Le grand A en relief reprend
-le logo ; sa fente dorée commence toujours à droite du texte d'aide. Sous l'étiquette, deux réponses
-seulement : première connexion, mot de passe oublié.
+Le registre fermé. La couverture bleue occupe la gauche (44 %) et le formulaire est déjà à même la page,
+sans cadre. Son étoffe est le A du logo répété ton sur ton (`Weave`) ; un seul est allumé, blanc avec la
+fente dorée. Le logo est à sa place définitive, celle de la navigation.
+
+Quand la connexion réussit, la couverture se replie en 300 ms jusqu'à la largeur de la navigation : le
+registre s'ouvre, l'espace de travail apparaît à droite. C'est le seul grand mouvement d'AKIBA. Il
+n'utilise que `transform` et disparaît avec `prefers-reduced-motion`.
+
+Sous 1024 px, la couverture est un bandeau de 112 px en haut, sans A allumé, qui se replie en barre de
+56 px. Tout tient sans défiler sur un téléphone de 375 × 667.
+
+Sous le formulaire, une seule aide : première connexion ou mot de passe oublié. Le même écran
+(`Entrance`) sert à choisir son mot de passe à la première connexion.
 
 ## 5. Composants
 

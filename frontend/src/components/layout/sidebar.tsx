@@ -10,7 +10,7 @@ import { fullName, ROLE_LABEL } from "@/lib/format";
 import { useSession } from "@/providers/session-provider";
 import { isActive, navFor } from "./nav-items";
 
-/** Blue cover of the register, on the left from 1024px. Same place and width as on the sign-in screen. */
+/** Blue cover of the register, on the left from 1024px. The sign-in screen folds onto it. */
 export const COVER = "on-royal no-print fixed inset-y-0 left-0 z-30 hidden w-[232px] flex-col bg-royal text-paper lg:flex";
 
 function SearchButton({ onClick, className }: { onClick: () => void; className?: string }) {
@@ -46,6 +46,7 @@ export function MainNav({ onNavigate }: { onNavigate?: () => void }) {
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  prefetch
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(
@@ -128,7 +129,7 @@ export function BottomBar({ onOpenMenu, menuIcon: MenuIcon }: { onOpenMenu: () =
           const Icon = items.find((i) => i.href === b.href)!.icon;
           const active = isActive(pathname, b);
           return (
-            <Link key={b.href} href={b.href} aria-current={active ? "page" : undefined} className={cn(cell, active ? "bg-paper text-royal" : "text-sky")}>
+            <Link key={b.href} href={b.href} prefetch aria-current={active ? "page" : undefined} className={cn(cell, active ? "bg-paper text-royal" : "text-sky")}>
               <Icon className="size-5" aria-hidden />
               {b.label}
             </Link>

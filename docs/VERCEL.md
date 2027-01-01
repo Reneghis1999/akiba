@@ -70,7 +70,8 @@ Tant que le dossier racine est `frontend`, Vercel ignore `vercel.json` et ne pub
 et crée l'administrateur. Ensuite :
 
 1. connectez-vous sur `https://akiba-fintech.vercel.app` ;
-2. **supprimez `AKIBA_ADMIN_PASSWORD`** des variables du projet.
+2. changez votre mot de passe dans *Profil* ;
+3. **supprimez `AKIBA_ADMIN_PASSWORD`** des variables du projet.
 
 ## Ce qui se passe à chaque déploiement
 
@@ -89,6 +90,7 @@ instants sur la base déjà migrée.
 |---|---|
 | `api_unconfigured` (503) à la connexion | dossier racine encore réglé sur `frontend` |
 | `DJANGO_SECRET_KEY must be set` pendant la construction | variable absente de cet environnement |
+| `DJANGO_SECRET_KEY must be random` pendant la construction | clé trop courte (32 caractères au moins) |
 | `DATABASE_URL est absente` | variable absente de l'environnement Production, voir l'étape 1 |
 | `VERCEL_ENV est absente` | variables système non exposées, voir l'étape 2 |
 
@@ -102,8 +104,8 @@ prenez un plan payant et gardez aussi vos propres copies. L'adresse directe
 docker run --rm postgres:18-alpine pg_dump "$DATABASE_URL_UNPOOLED" -Fc > akiba-$(date +%F).dump
 ```
 
-Un agent a oublié son mot de passe : *Agents → la personne → Nouveau mot de passe*, dans
-l'interface. Pour le seul administrateur, depuis un poste qui a le dépôt et Docker :
+Mot de passe oublié : *Agents → la personne → Nouveau mot de passe*, dans l'interface. Chacun change
+le sien dans *Profil*. Si le seul administrateur a oublié le sien, depuis un poste qui a le dépôt et Docker :
 
 ```bash
 DATABASE_URL="$DATABASE_URL_UNPOOLED" docker compose run --rm --no-deps --entrypoint python -e DATABASE_URL backend manage.py changepassword admin@example.com

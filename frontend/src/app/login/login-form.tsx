@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -11,6 +11,7 @@ import { Field, Input, PasswordInput } from "@/components/ui/field";
 import { InlineNotice } from "@/components/ui/states";
 import { isApiError } from "@/lib/api-error";
 import { login } from "@/lib/auth";
+import { IDLE_MINUTES, markAction } from "@/lib/idle";
 import { safeNext } from "@/lib/safe-next";
 
 const schema = z.object({
@@ -19,11 +20,16 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
-export function LoginForm() {
+const ENDED = {
+  idle: `Vous avez été déconnecté après ${IDLE_MINUTES} minutes sans activité. Reconnectez-vous pour reprendre où vous en étiez.`,
+  expired: "Votre session a expiré. Reconnectez-vous pour reprendre où vous en étiez.",
+};
+
+export function LoginForm({ next, ended }: { next: string | null; ended: keyof typeof ENDED | null }) {
   const router = useRouter();
-  const params = useSearchParams();
   const [refusal, setRefusal] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
 
   const {
     register,
@@ -36,9 +42,11 @@ export function LoginForm() {
   const onSubmit = handleSubmit(async (values) => {
     setRefusal(null);
     try {
-      await login(values.email, values.password);
-      setLeaving(true);
-      router.replace(safeNext(params.get("next")));
+      const { user } = await login(values.email, values.password);
+      markAction();
+      // The cover stays closed for someone who still has to choose their password.
+      setLeaving(!user?.must_change_password);
+      router.replace(safeNext(next));
       router.refresh();
     } catch (error) {
       setRefusal(isApiError(error) ? error.message : "La connexion a échoué. Réessayez.");
@@ -49,9 +57,12 @@ export function LoginForm() {
     }
   });
 
+  const watchCapsLock = (event: React.KeyboardEvent) => setCapsLock(event.getModifierState("CapsLock"));
+
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-7 flex flex-col gap-5">
-      {params.get("expired") && !refusal && <InlineNotice tone="warning">Votre session a expiré. Reconnectez-vous pour reprendre où vous en étiez.</InlineNotice>}
+    // `method="post"`: sent before the page is ready, the password would otherwise end up in the address bar.
+    <form method="post" onSubmit={onSubmit} noValidate data-leaving={leaving || undefined} className="mt-8 flex flex-col gap-5">
+      {ended && !refusal && <InlineNotice tone="warning">{ENDED[ended]}</InlineNotice>}
       {refusal && (
         <div role="alert">
           <InlineNotice tone="danger">{refusal}</InlineNotice>
@@ -59,15 +70,24 @@ export function LoginForm() {
       )}
 
       <Field label="Email" error={errors.email?.message}>
-        {(p) => <Input {...p} {...register("email")} type="email" autoComplete="username" inputMode="email" autoCapitalize="none" autoFocus className="h-12 text-[16px]" />}
+        {(p) => <Input {...p} {...register("email")} type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} autoFocus className="h-12 text-[16px] max-lg:h-12" />}
       </Field>
 
-      <Field label="Mot de passe" error={errors.password?.message}>
-        {(p) => <PasswordInput {...p} {...register("password")} autoComplete="current-password" className="h-12 text-[16px]" />}
+      <Field label="Mot de passe" error={errors.password?.message} hint={capsLock ? "Le verrouillage des majuscules est activé." : undefined}>
+        {(p) => (
+          <PasswordInput
+            {...p}
+            {...register("password")}
+            autoComplete="current-password"
+            onKeyDown={watchCapsLock}
+            onKeyUp={watchCapsLock}
+            className="h-12 text-[16px] max-lg:h-12"
+          />
+        )}
       </Field>
 
       <Button type="submit" size="lg" className="mt-1" loading={isSubmitting || leaving}>
-        {isSubmitting || leaving ? "Connexion en cours" : "Se connecter"}
+        {leaving ? "Ouverture de votre espace" : isSubmitting ? "Vérification" : "Se connecter"}
       </Button>
     </form>
   );

@@ -27,6 +27,8 @@ export interface User {
   full_name: string;
   role: UserRole;
   is_active: boolean;
+  /** Someone else chose the password: the API serves nothing else until it is replaced. */
+  must_change_password: boolean;
   last_login: ISODateTime | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;

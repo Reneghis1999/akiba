@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { parseErrorPayload } from "@/lib/api-error";
+import { readBody } from "@/lib/server/body";
 import { API_PREFIX, getApiOrigin } from "@/lib/server/config";
+import { CLIENT_ADDRESS_HEADER, clientAddress } from "@/lib/server/client-address";
 import { isSameOrigin } from "@/lib/server/csrf";
 import { bffError } from "@/lib/server/errors";
 import {
@@ -25,13 +27,15 @@ export async function POST(request: NextRequest) {
   const origin = getApiOrigin();
   if (!origin) return bffError(503, "api_unconfigured");
 
-  let body: { email?: unknown; password?: unknown };
+  const raw = await readBody(request);
+  if (raw === null) return bffError(413, "validation", "Requête trop volumineuse.");
+  let body: { email?: unknown; password?: unknown } | null;
   try {
-    body = await request.json();
+    body = JSON.parse(raw);
   } catch {
     return bffError(400, "validation", "Requête invalide.");
   }
-  if (typeof body.email !== "string" || typeof body.password !== "string") {
+  if (typeof body?.email !== "string" || typeof body.password !== "string") {
     return bffError(400, "validation", "Email et mot de passe requis.");
   }
 
@@ -39,7 +43,7 @@ export async function POST(request: NextRequest) {
   try {
     upstream = await fetch(`${origin}${API_PREFIX}/auth/login/`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers: { "Content-Type": "application/json", Accept: "application/json", [CLIENT_ADDRESS_HEADER]: clientAddress(request) },
       body: JSON.stringify({ email: body.email, password: body.password }),
       cache: "no-store",
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
+import { connection } from "next/server";
 
 import "./globals.css";
 
@@ -29,7 +30,9 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#1E3A8A" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Every page is rendered per request: its scripts carry the nonce of the Content Security Policy (src/proxy.ts).
+  await connection();
   return (
     <html lang="fr" className={`${plex.variable} ${plexMono.variable}`}>
       <body className="min-h-dvh">{children}</body>

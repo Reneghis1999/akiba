@@ -1,4 +1,19 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, test as base, type Page } from "@playwright/test";
+
+/** Every test also checks that the Content Security Policy had nothing to refuse. */
+export const test = base.extend<{ policy: void }>({
+  policy: [
+    async ({ context }, use) => {
+      const refused: string[] = [];
+      context.on("console", (m) => {
+        if (/content security policy/i.test(m.text())) refused.push(m.text());
+      });
+      await use();
+      expect(refused).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
 
 export const ADMIN = {
   email: process.env.AKIBA_ADMIN_EMAIL ?? "",
@@ -22,6 +37,18 @@ export async function login(page: Page, who: { email: string; password: string }
   await page.getByLabel("Mot de passe", { exact: true }).fill(who.password);
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+}
+
+/** Signs in with the password handed over, then chooses a personal one: `agent.password` becomes that one. */
+export async function firstSignIn(page: Page, agent: { email: string; password: string }, { signedIn = false } = {}) {
+  if (!signedIn) await login(page, agent);
+  await expect(page.getByRole("heading", { name: "Choisissez votre mot de passe" })).toBeVisible();
+  const own = `Personnel-${agent.password}`;
+  await page.getByLabel("Nouveau mot de passe", { exact: true }).fill(own);
+  await page.getByLabel("Le même, une seconde fois", { exact: true }).fill(own);
+  await page.getByRole("button", { name: "Enregistrer et entrer" }).click();
+  await expect(page.getByRole("heading", { name: "Choisissez votre mot de passe" })).toBeHidden();
+  agent.password = own;
 }
 
 export async function logout(page: Page) {

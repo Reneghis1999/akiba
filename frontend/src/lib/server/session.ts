@@ -7,9 +7,9 @@ import { API_PREFIX, getApiOrigin } from "./config";
 export const ACCESS_COOKIE = "akiba_access";
 export const REFRESH_COOKIE = "akiba_refresh";
 
-/** Mirrors SIMPLE_JWT in backend/config/settings.py: access 15 min, refresh 24 h. */
+/** Mirrors SIMPLE_JWT in backend/config/settings.py: access 15 min, refresh 1 h, renewed while AKIBA is in use. */
 const ACCESS_MAX_AGE = 15 * 60;
-const REFRESH_MAX_AGE = 24 * 60 * 60;
+const REFRESH_MAX_AGE = 60 * 60;
 
 const baseCookie = {
   httpOnly: true,

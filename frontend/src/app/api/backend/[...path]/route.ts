@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { readBody } from "@/lib/server/body";
 import { API_PREFIX, getApiOrigin } from "@/lib/server/config";
 import { isSameOrigin } from "@/lib/server/csrf";
 import { bffError } from "@/lib/server/errors";
-import { ACCESS_COOKIE, REFRESH_COOKIE, UPSTREAM_TIMEOUT_MS, clearSessionCookies } from "@/lib/server/session";
+import { ACCESS_COOKIE, REFRESH_COOKIE, UPSTREAM_TIMEOUT_MS, clearSessionCookies, setSessionCookies } from "@/lib/server/session";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
  */
 
 const ALLOWED_ROOTS = new Set(["clients", "wallets", "transactions", "dashboard", "users", "auth"]);
-const ALLOWED_AUTH = new Set(["me"]);
+const ALLOWED_AUTH = new Set(["me", "password"]);
 const SEGMENT = /^[A-Za-z0-9_-]+$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -46,7 +47,8 @@ async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "
   if (!access) return hasRefresh ? accessExpired() : sessionExpired();
 
   const headers: Record<string, string> = { Accept: request.headers.get("accept") ?? "application/json", Authorization: `Bearer ${access}` };
-  const body = method === "GET" ? undefined : await request.text();
+  const body = method === "GET" ? undefined : await readBody(request);
+  if (body === null) return bffError(413, "validation", "Requête trop volumineuse.");
   if (body !== undefined) headers["Content-Type"] = "application/json";
   const idempotencyKey = request.headers.get("idempotency-key");
   if (idempotencyKey && UUID_RE.test(idempotencyKey)) headers["Idempotency-Key"] = idempotencyKey;
@@ -68,6 +70,14 @@ async function handle(request: NextRequest, ctx: Ctx, method: "GET" | "POST" | "
   }
 
   const isJson = (upstream.headers.get("content-type") ?? "").includes("application/json");
+
+  if (root === "auth" && second === "password" && upstream.ok) {
+    // The new tokens stay on this side, like at sign-in.
+    const tokens = (await upstream.json()) as { access: string; refresh: string };
+    const response = NextResponse.json({ ok: true });
+    setSessionCookies(response, tokens);
+    return response;
+  }
 
   let response: NextResponse;
   if (upstream.status === 401) {

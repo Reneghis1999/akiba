@@ -9,6 +9,7 @@ se superpose à `docker-compose.yml`.
 | Frontend | `next dev`, code monté | build Next.js *standalone*, sans code monté |
 | Ports publiés | 3000, 8000 et 5432 sur ce poste | 3000 seulement, sur `127.0.0.1` |
 | Secrets | valeurs par défaut | obligatoires, la stack refuse de démarrer sans |
+| Conteneurs | droits par défaut | utilisateur simple, aucune capacité Linux, `no-new-privileges` |
 
 ## 1. Préparer les secrets
 
@@ -22,7 +23,7 @@ Renseignez dans `.env` :
 
 | Variable | Valeur |
 |---|---|
-| `DJANGO_SECRET_KEY` | `python3 -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `DJANGO_SECRET_KEY` (refusée si elle fait moins de 32 caractères) | `python3 -c "import secrets; print(secrets.token_urlsafe(64))"` |
 | `POSTGRES_PASSWORD` | un mot de passe long, choisi **avant** le premier démarrage |
 | `AKIBA_ADMIN_EMAIL`, `AKIBA_ADMIN_PASSWORD` | premier administrateur (10 caractères au moins) |
 | `DJANGO_CSRF_TRUSTED_ORIGINS`, `CORS_ALLOWED_ORIGINS` | adresse publique, par exemple `https://akiba.example.com` |
@@ -56,7 +57,7 @@ akiba.example.com {
 ```
 
 Avec Nginx, transmettez l'hôte d'origine. AKIBA le compare à l'en-tête `Origin` pour refuser les
-requêtes venues d'un autre site :
+requêtes venues d'un autre site, et lit l'adresse du navigateur pour limiter les essais de mot de passe :
 
 ```nginx
 location / {
@@ -64,6 +65,7 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-For $remote_addr;
 }
 ```
 
@@ -107,8 +109,8 @@ Mettre à jour (sauvegarde d'abord, les migrations s'appliquent au démarrage) :
 git pull && docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d --wait
 ```
 
-Un agent a oublié son mot de passe : *Agents → la personne → Nouveau mot de passe*, dans
-l'interface. Pour le seul administrateur, en ligne de commande :
+Mot de passe oublié : *Agents → la personne → Nouveau mot de passe*, dans l'interface. Chacun change
+le sien dans *Profil*. Si le seul administrateur a oublié le sien, en ligne de commande :
 
 ```bash
 docker exec -it akiba-backend python manage.py changepassword admin@example.com
@@ -118,7 +120,9 @@ docker exec -it akiba-backend python manage.py changepassword admin@example.com
   publiées en production.
 * Changer `DJANGO_SECRET_KEY` déconnecte tout le monde.
 * Les durées de session (`JWT_ACCESS_MINUTES`, `JWT_REFRESH_HOURS`) sont reprises dans
-  `frontend/src/lib/server/session.ts` : modifiez les deux ensemble.
+  `frontend/src/lib/server/session.ts` : modifiez les deux ensemble. Le délai d'inactivité est dans
+  `frontend/src/lib/idle.ts`.
+* Surveiller les connexions et les essais refusés : `docker logs akiba-backend 2>&1 | grep akiba.security`.
 
 ## Et sur Vercel ?
 

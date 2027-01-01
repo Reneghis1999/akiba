@@ -1,13 +1,13 @@
 "use client";
 
-import { useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput, Select } from "@/components/ui/field";
 import { InlineNotice } from "@/components/ui/states";
-import { isApiError } from "@/lib/api-error";
+import { applyServerErrors, newPassword } from "@/lib/form-errors";
 import type { Agent, CreateAgentPayload, UpdateAgentPayload } from "@/types/api";
 
 const identity = {
@@ -15,29 +15,16 @@ const identity = {
   last_name: z.string().trim().min(1, "Saisissez le nom.").max(100, "100 caractères au plus."),
   email: z.string().trim().min(1, "Saisissez l'email.").pipe(z.email("Cette adresse email est incomplète.")),
 };
-const password = z.string().min(10, "10 caractères au moins.").regex(/\D/, "Le mot de passe ne peut pas être composé uniquement de chiffres.");
 const createSchema = z.object({
   ...identity,
-  password,
+  password: newPassword,
   role: z.enum(["AGENT", "ADMIN"]),
 });
 const editSchema = z.object(identity);
-const passwordSchema = z.object({ password });
+const passwordSchema = z.object({ password: newPassword });
 
 type CreateValues = z.infer<typeof createSchema>;
 type EditValues = z.infer<typeof editSchema>;
-
-/** Puts each server refusal under its field; anything else goes to the top of the form. */
-function applyServerErrors<T extends FieldValues>(error: unknown, fields: readonly string[], setError: UseFormSetError<T>) {
-  if (!isApiError(error)) return setError("root", { message: "L'enregistrement a échoué. Réessayez." });
-  let placed = false;
-  for (const [field, messages] of Object.entries(error.fieldErrors)) {
-    if (!fields.includes(field)) continue;
-    setError(field as Path<T>, { message: messages[0] }, { shouldFocus: !placed });
-    placed = true;
-  }
-  if (!placed) setError("root", { message: error.message });
-}
 
 function Footer({ onCancel, busy, disabled, children }: { onCancel: () => void; busy: boolean; disabled?: boolean; children: React.ReactNode }) {
   return (
@@ -82,7 +69,7 @@ export function CreateAgentForm({ onSubmit, onCancel }: { onSubmit: (v: CreateAg
       <Field label="Email" error={errors.email?.message} hint="Il sert d'identifiant de connexion.">
         {(p) => <Input {...p} {...register("email")} type="email" inputMode="email" autoComplete="off" />}
       </Field>
-      <Field label="Mot de passe" error={errors.password?.message} hint="10 caractères au moins, pas seulement des chiffres.">
+      <Field label="Mot de passe" error={errors.password?.message} hint="Provisoire : la personne le remplacera à sa connexion. 10 caractères au moins, pas seulement des chiffres.">
         {(p) => <PasswordInput {...p} {...register("password")} autoComplete="new-password" />}
       </Field>
       <Field label="Rôle" error={errors.role?.message} hint="Un administrateur voit tous les clients et gère les comptes. Un agent ne voit que ses clients.">
@@ -156,7 +143,7 @@ export function ResetPasswordForm({ onSubmit, onCancel }: { onSubmit: (password:
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {errors.root && <InlineNotice tone="danger">{errors.root.message}</InlineNotice>}
-      <Field label="Nouveau mot de passe" error={errors.password?.message} hint="10 caractères au moins, pas seulement des chiffres.">
+      <Field label="Nouveau mot de passe" error={errors.password?.message} hint="Provisoire : la personne le remplacera à sa connexion. 10 caractères au moins, pas seulement des chiffres.">
         {(p) => <PasswordInput {...p} {...register("password")} data-autofocus autoComplete="new-password" />}
       </Field>
       <Footer onCancel={onCancel} busy={isSubmitting}>

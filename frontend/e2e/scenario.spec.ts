@@ -1,8 +1,8 @@
 import { readFile } from "node:fs/promises";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { ADMIN, amount, createAgent, createClient, login, logout } from "./helpers";
+import { ADMIN, amount, createAgent, createClient, firstSignIn, login, logout, test } from "./helpers";
 
 test("the whole counter day, from the administrator to the refused withdrawal", async ({ page, browser }) => {
   test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required");
@@ -26,8 +26,8 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await logout(page);
   });
 
-  await test.step("AGENT signs in, starting from an empty portfolio", async () => {
-    await login(page, agent);
+  await test.step("AGENT signs in, chooses a password, and starts from an empty portfolio", async () => {
+    await firstSignIn(page, agent);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Bonjour ${agent.first}`);
     await expect(page.getByText("Aucune opération enregistrée")).toBeVisible();
   });
@@ -217,7 +217,7 @@ test("the whole counter day, from the administrator to the refused withdrawal", 
     await page.getByRole("button", { name: "Se connecter" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Email ou mot de passe incorrect" })).toBeVisible();
 
-    await login(page, { email: agent.email, password: renewed });
+    await firstSignIn(page, { email: agent.email, password: renewed });
     await page.goto(`/dashboard/clients/${client.id}`);
     await expect(wallet).toContainText(amount(55_000));
   });

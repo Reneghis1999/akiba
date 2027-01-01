@@ -22,7 +22,7 @@ export function ResetPasswordDialog({ agent, open, onClose }: { agent: Agent; op
       open={open}
       onClose={close}
       title={password ? "Mot de passe remplacé" : `Nouveau mot de passe pour ${agent.full_name}`}
-      description={password ? undefined : "L'ancien cesse de fonctionner. La personne devra se reconnecter avec le nouveau."}
+      description={password ? undefined : "L'ancien cesse de fonctionner et la personne est déconnectée partout."}
     >
       {password ? (
         <AccessSheet agent={agent} password={password} onDone={close} />

@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
-import { ADMIN, ADMIN_SESSION, createAgent, createClient, login } from "./helpers";
+import { ADMIN, ADMIN_SESSION, createAgent, createClient, firstSignIn, login, test } from "./helpers";
 
 test.beforeEach(() => test.skip(!ADMIN.password, "AKIBA_ADMIN_EMAIL and AKIBA_ADMIN_PASSWORD are required"));
 
@@ -27,6 +27,46 @@ test("the sign-in form explains what is wrong", async ({ page }) => {
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Email ou mot de passe incorrect" })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("a password sent before the page is ready never reaches the address", async ({ browser }) => {
+  const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage();
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("personne@akiba.test");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("ne-doit-pas-fuiter");
+  await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email")).toHaveValue("");
+});
+
+test("a session left alone warns, then signs itself out", async ({ page }) => {
+  const lastSeen = (minutesAgo: number) =>
+    page.evaluate((ms) => window.localStorage.setItem("akiba.last-action", String(Date.now() - ms)), minutesAgo * 60_000);
+  await login(page, ADMIN);
+  await page.goto("/dashboard/clients");
+  await expect(page.getByRole("heading", { level: 1, name: "Clients" })).toBeVisible();
+  const warning = page.getByRole("dialog", { name: "Vous êtes toujours là ?" });
+  await lastSeen(14.5);
+  await expect(warning).toBeVisible();
+  await warning.getByRole("button", { name: "Rester connecté" }).click();
+  await expect(warning).toBeHidden();
+  await lastSeen(16);
+  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard%2Fclients&idle=1$/);
+  await expect(page.getByText("sans activité. Reconnectez-vous")).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("the server only listens to AKIBA's own pages, with its protections on", async ({ request, baseURL }) => {
+  const page = await request.get("/login");
+  expect(page.headers()["content-security-policy"]).toMatch(/script-src 'self' 'nonce-[0-9a-f]{32}' 'strict-dynamic';.*frame-ancestors 'none'/);
+  expect(page.headers()["strict-transport-security"]).toContain("max-age=63072000");
+  const elsewhere = { headers: { Origin: "https://ailleurs.example" }, data: { email: ADMIN.email, password: "x" } };
+  expect((await request.post("/api/session", elsewhere)).status()).toBe(403);
+  const oversized = { headers: { Origin: baseURL! }, data: { email: "a".repeat(40_000), password: "x" } };
+  expect((await request.post("/api/session", oversized)).status()).toBe(413);
+  expect((await request.get("/api/backend/clients")).status()).toBe(401);
+  expect((await request.get("/api/backend/auth/login")).status()).toBe(404);
 });
 
 test.describe("signed in as ADMIN", () => {
@@ -68,7 +108,7 @@ test.describe("signed in as ADMIN", () => {
   test("a deactivated agent loses access at once", async ({ page, browser }) => {
     const agent = await createAgent(page, "b");
     const other = await (await browser.newContext({ storageState: undefined })).newPage();
-    await login(other, agent);
+    await firstSignIn(other, agent);
     await page.getByRole("link", { name: `${agent.first} ${agent.last}` }).first().click();
     await page.getByRole("button", { name: "Désactiver" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Désactiver le compte" }).click();
@@ -80,6 +120,33 @@ test.describe("signed in as ADMIN", () => {
     await other.getByRole("button", { name: "Se connecter" }).click();
     await expect(other.getByRole("alert").first()).toBeVisible();
     await expect(other).toHaveURL(/\/login/);
+  });
+
+  test("someone changes their own password and stays signed in", async ({ page, browser }) => {
+    const agent = await createAgent(page, "d");
+    const own = await (await browser.newContext({ storageState: undefined })).newPage();
+    await login(own, agent);
+    // Nothing else is served before that choice, whatever the address.
+    await own.goto("/dashboard/clients");
+    await expect(own.getByRole("heading", { level: 1 })).toHaveText("Choisissez votre mot de passe");
+    expect((await own.request.get("/api/backend/clients")).status()).toBe(403);
+    await firstSignIn(own, agent, { signedIn: true });
+
+    await own.goto("/dashboard/profile");
+    const next = `Encore-${agent.password}`;
+    await own.getByLabel("Mot de passe actuel", { exact: true }).fill("ce-n-est-pas-lui");
+    await own.getByLabel("Nouveau mot de passe", { exact: true }).fill(next);
+    await own.getByLabel("Le même, une seconde fois", { exact: true }).fill(`${next}x`);
+    await own.getByRole("button", { name: "Changer le mot de passe" }).click();
+    await expect(own.getByText("Les deux mots de passe sont différents.")).toBeVisible();
+    await own.getByLabel("Le même, une seconde fois", { exact: true }).fill(next);
+    await own.getByRole("button", { name: "Changer le mot de passe" }).click();
+    await expect(own.getByText("Ce n'est pas votre mot de passe actuel.")).toBeVisible();
+    await own.getByLabel("Mot de passe actuel", { exact: true }).fill(agent.password);
+    await own.getByRole("button", { name: "Changer le mot de passe" }).click();
+    await expect(own.getByText("Vos autres sessions sont fermées.")).toBeVisible();
+    await own.goto("/dashboard/clients");
+    await expect(own.getByRole("heading", { level: 1, name: "Clients" })).toBeVisible();
   });
 
   test("loading, failure and retry are visible", async ({ page }) => {

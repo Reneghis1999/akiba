@@ -7,7 +7,7 @@ le proxy Next.js `/api/backend/…`. Le schéma OpenAPI de référence est servi
 | Écran | Endpoint(s) | Rôle |
 |---|---|---|
 | Connexion | `POST auth/login/` · `POST auth/refresh/` · `POST auth/logout/` | public / tous |
-| Profil, shell | `GET auth/me/` | tous |
+| Profil, shell | `GET auth/me/` · `POST auth/password/` (les jetons renvoyés restent côté serveur) | tous |
 | Vue d'ensemble | `GET dashboard/` | ADMIN : global · AGENT : ses clients |
 | Clients (liste) | `GET clients/?search=&is_active=&gender=&created_by=&ordering=&page=` | `created_by` ADMIN seulement |
 | Client (création) | `POST clients/` — wallet ouvert à 0 dans la même transaction SQL | tous |

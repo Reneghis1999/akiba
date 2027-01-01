@@ -4,6 +4,10 @@ import type { Agent, AgentActivity, CreateAgentPayload, CurrentUser, Paginated, 
 /** `GET /api/v1/auth/me/` (read-only) */
 export const getCurrentUser = () => api<CurrentUser>("auth/me");
 
+/** `POST /api/v1/auth/password/`. Ends every other session; the BFF keeps the tokens of this one. */
+export const changeOwnPassword = (payload: { password: string; current_password?: string }) =>
+  api<{ ok: true }>("auth/password", { method: "POST", body: payload });
+
 export interface AgentFilters {
   page?: number;
   page_size?: number;

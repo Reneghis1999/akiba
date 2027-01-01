@@ -10,11 +10,14 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/overlay";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
+import { useToast } from "@/components/ui/toast";
 import { useCurrentUser } from "@/hooks/queries";
 import { logout } from "@/lib/auth";
 import { clearRecent } from "@/lib/recent-clients";
 import { SessionProvider } from "@/providers/session-provider";
+import { FirstPassword } from "@/components/account/first-password";
 import { CommandPalette } from "./command-palette";
+import { IdleGuard } from "./idle-guard";
 import { Account, BottomBar, COVER, MainNav, MobileBar, Sidebar } from "./sidebar";
 
 const PAGE = "mx-auto w-full max-w-[1400px] px-4 pt-6 pb-24 outline-none md:px-6 lg:px-10 lg:pt-8 lg:pb-14 print:max-w-none print:p-0";
@@ -23,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = useCurrentUser();
   const router = useRouter();
   const qc = useQueryClient();
+  const { notify } = useToast();
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
 
@@ -40,12 +44,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, []);
 
   const onLogout = useCallback(async () => {
-    await logout();
+    if (!(await logout())) {
+      notify({ tone: "error", title: "Déconnexion impossible", description: "Votre session est encore ouverte. Vérifiez le réseau, puis réessayez." });
+      return;
+    }
     clearRecent();
     qc.clear();
     router.replace("/login");
     router.refresh();
-  }, [qc, router]);
+  }, [notify, qc, router]);
+
+  const onIdle = useCallback(async () => {
+    await logout();
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    // Full reload on purpose: nothing of the session stays in memory on a shared workstation.
+    window.location.replace(`/login?next=${next}&idle=1`);
+  }, []);
 
   if (me.isPending) {
     return (
@@ -78,6 +92,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const idleGuard = <IdleGuard onIdle={onIdle} onLogout={onLogout} />;
+
+  if (me.data.must_change_password) {
+    return (
+      <>
+        <FirstPassword user={me.data} onLogout={onLogout} />
+        {idleGuard}
+      </>
+    );
+  }
+
   return (
     <SessionProvider user={me.data}>
       <a href="#contenu" className="sr-only z-[95] rounded-control bg-ink px-4 py-2 text-paper focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
@@ -96,6 +121,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <MainNav onNavigate={() => setDrawer(false)} />
       </Drawer>
       <CommandPalette open={palette} onClose={() => setPalette(false)} />
+      {idleGuard}
     </SessionProvider>
   );
 }
