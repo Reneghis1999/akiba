@@ -145,6 +145,35 @@ class AgentAdministrationTests(APITestCase):
         self.assertEqual(res.status_code, 400)
         self.assertEqual(res.data["code"], "self_deactivation")
 
+    def test_admin_resets_a_forgotten_password(self):
+        sign_in = lambda password: self.client.post("/api/v1/auth/login/", {"email": self.agent.email, "password": password}, format="json")
+        open_session = sign_in(PASSWORD).data
+        url = f"/api/v1/users/{self.agent.pk}/password/"
+        res = api_as(self.admin).post(url, {"password": "Nouveau-Mot-2027"}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertNotIn("password", res.data)
+        self.assertEqual(sign_in(PASSWORD).status_code, 401)
+        self.assertEqual(sign_in("Nouveau-Mot-2027").status_code, 200)
+        self.assertEqual(self.client.post("/api/v1/auth/refresh/", {"refresh": open_session["refresh"]}, format="json").status_code, 401)
+        self.assertEqual(self.client.get("/api/v1/auth/me/", HTTP_AUTHORIZATION=f"Bearer {open_session['access']}").status_code, 401)
+
+    def test_password_changed_outside_the_screens_also_ends_the_session(self):
+        tokens = self.client.post("/api/v1/auth/login/", {"email": self.agent.email, "password": PASSWORD}, format="json").data
+        self.agent.set_password("Nouveau-Mot-2027")  # as `manage.py changepassword` does
+        self.agent.save()
+        self.assertEqual(self.client.post("/api/v1/auth/refresh/", {"refresh": tokens["refresh"]}, format="json").status_code, 401)
+
+    def test_password_reset_is_refused_when_weak_for_oneself_or_by_an_agent(self):
+        url = f"/api/v1/users/{self.agent.pk}/password/"
+        weak = api_as(self.admin).post(url, {"password": "123"}, format="json")
+        self.assertEqual(weak.status_code, 400)
+        self.assertIn("password", weak.data)
+        own = api_as(self.admin).post(f"/api/v1/users/{self.admin.pk}/password/", {"password": "Nouveau-Mot-2027"}, format="json")
+        self.assertEqual((own.status_code, own.data["code"]), (400, "self_password_reset"))
+        self.assertEqual(api_as(make_user()).post(url, {"password": "Nouveau-Mot-2027"}, format="json").status_code, 403)
+        self.agent.refresh_from_db()
+        self.assertTrue(self.agent.check_password(PASSWORD))
+
     def test_no_delete_endpoint(self):
         res = api_as(self.admin).delete(f"/api/v1/users/{self.agent.pk}/")
         self.assertEqual(res.status_code, 405)

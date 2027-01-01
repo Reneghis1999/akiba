@@ -34,3 +34,14 @@ def set_active(*, user: User, active: bool, actor: User) -> User:
     if not active:
         revoke_refresh_tokens(user)
     return user
+
+
+@transaction.atomic
+def reset_password(*, user: User, password: str, actor: User) -> User:
+    """An ADMIN gives someone a new password. Every open session has to sign in again with it."""
+    if user.pk == actor.pk:
+        raise BusinessError("Un autre administrateur doit renouveler votre mot de passe.", code="self_password_reset")
+    user.set_password(password)
+    user.save(update_fields=["password", "updated_at"])
+    revoke_refresh_tokens(user)
+    return user

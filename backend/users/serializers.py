@@ -5,6 +5,7 @@ from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.settings import api_settings as jwt_settings
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.utils import get_md5_hash_password
 
 from .models import Role, User
 from .services import create_agent
@@ -44,16 +45,18 @@ class LoginSerializer(TokenObtainPairSerializer):
 
 
 class RefreshSerializer(TokenRefreshSerializer):
-    """Refuses to refresh tokens of deleted or deactivated users."""
+    """Refuses to refresh tokens of deleted or deactivated users, or from before a password change."""
 
     def validate(self, attrs):
         try:
             token = RefreshToken(attrs["refresh"])
         except Exception:
             raise AuthenticationFailed("Session expirée. Reconnectez-vous.", code="token_not_valid")
-        user_id = token.payload.get(jwt_settings.USER_ID_CLAIM)
-        if not User.objects.filter(pk=user_id, is_active=True).exists():
+        user = User.objects.filter(pk=token.payload.get(jwt_settings.USER_ID_CLAIM), is_active=True).first()
+        if user is None:
             raise AuthenticationFailed("Ce compte est désactivé.", code="user_inactive")
+        if token.payload.get(jwt_settings.REVOKE_TOKEN_CLAIM) != get_md5_hash_password(user.password):
+            raise AuthenticationFailed("Session expirée. Reconnectez-vous.", code="token_not_valid")
         return super().validate(attrs)
 
 
@@ -88,6 +91,17 @@ class AgentCreateSerializer(serializers.Serializer):
 
     def to_representation(self, instance):
         return UserSerializer(instance).data
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    password = serializers.CharField(write_only=True, trim_whitespace=False, style={"input_type": "password"})
+
+    def validate_password(self, value):
+        try:
+            validate_password(value, user=self.instance)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages) from error
+        return value
 
 
 class AgentUpdateSerializer(serializers.ModelSerializer):

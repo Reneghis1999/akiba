@@ -224,6 +224,8 @@ SIMPLE_JWT = {
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
     "USER_ID_CLAIM": "user_id",
+    # A new password closes the sessions already open at once, not at the end of their access token.
+    "CHECK_REVOKE_TOKEN": True,
 }
 
 

@@ -19,6 +19,7 @@ from .serializers import (
     AgentUpdateSerializer,
     LoginSerializer,
     LogoutSerializer,
+    PasswordResetSerializer,
     RefreshSerializer,
     UserSerializer,
 )
@@ -118,6 +119,19 @@ class UserViewSet(
     @action(detail=True, methods=["post"])
     def deactivate(self, request, pk=None):
         user = services.set_active(user=self.get_object(), active=False, actor=request.user)
+        return Response(UserSerializer(user).data)
+
+    @extend_schema(
+        summary="Donner un nouveau mot de passe (révoque ses sessions)",
+        request=PasswordResetSerializer,
+        responses=UserSerializer,
+    )
+    @action(detail=True, methods=["post"])
+    def password(self, request, pk=None):
+        target = self.get_object()
+        serializer = PasswordResetSerializer(target, data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = services.reset_password(user=target, password=serializer.validated_data["password"], actor=request.user)
         return Response(UserSerializer(user).data)
 
     @extend_schema(summary="Activité d'un utilisateur", responses=AgentActivitySerializer)
