@@ -27,9 +27,11 @@ class Statement:
     opening_balance: Decimal
     total_deposits: Decimal
     total_withdrawals: Decimal
+    total_transfers_in: Decimal
+    total_transfers_out: Decimal
     closing_balance: Decimal
-    deposits_count: int
-    withdrawals_count: int
+    in_count: int
+    out_count: int
     transactions: list[Transaction]
     generated_at: datetime
     generated_by: User
@@ -37,6 +39,14 @@ class Statement:
     @property
     def count(self) -> int:
         return len(self.transactions)
+
+    @property
+    def total_in(self) -> Decimal:
+        return self.total_deposits + self.total_transfers_in
+
+    @property
+    def total_out(self) -> Decimal:
+        return self.total_withdrawals + self.total_transfers_out
 
     @property
     def filename(self) -> str:
@@ -53,14 +63,15 @@ def build_statement(*, client: Client, generated_by: User, date_from: date, date
     wallet = client.wallet
     start, _ = day_bounds(date_from)
     _, end = day_bounds(date_to)
-    history = Transaction.objects.filter(wallet=wallet).select_related("performed_by", "wallet__client")
+    history = Transaction.objects.filter(wallet=wallet).select_related(
+        "performed_by", "wallet__client", "counterparty_wallet__client"
+    )
 
     previous = history.filter(created_at__lt=start).order_by("-created_at").first()
     opening = previous.balance_after if previous else ZERO
     records = list(history.filter(created_at__gte=start, created_at__lt=end).order_by("created_at"))
 
-    totals = {TransactionType.DEPOSIT: ZERO, TransactionType.WITHDRAWAL: ZERO}
-    counts = {TransactionType.DEPOSIT: 0, TransactionType.WITHDRAWAL: 0}
+    totals = dict.fromkeys(TransactionType.values, ZERO)
     running = opening
     for record in records:
         if record.balance_before != running:
@@ -71,7 +82,6 @@ def build_statement(*, client: Client, generated_by: User, date_from: date, date
             )
         running = record.balance_after
         totals[record.transaction_type] += record.amount
-        counts[record.transaction_type] += 1
 
     return Statement(
         client=client,
@@ -81,9 +91,11 @@ def build_statement(*, client: Client, generated_by: User, date_from: date, date
         opening_balance=opening,
         total_deposits=totals[TransactionType.DEPOSIT],
         total_withdrawals=totals[TransactionType.WITHDRAWAL],
+        total_transfers_in=totals[TransactionType.TRANSFER_IN],
+        total_transfers_out=totals[TransactionType.TRANSFER_OUT],
         closing_balance=running,
-        deposits_count=counts[TransactionType.DEPOSIT],
-        withdrawals_count=counts[TransactionType.WITHDRAWAL],
+        in_count=sum(record.is_money_in for record in records),
+        out_count=sum(not record.is_money_in for record in records),
         transactions=records,
         generated_at=timezone.now(),
         generated_by=generated_by,
@@ -113,22 +125,24 @@ def statement_csv(statement: Statement) -> str:
         ["Au", statement.date_to.strftime("%d/%m/%Y")],
         ["Solde d'ouverture", _number(statement.opening_balance)],
         ["Total des dépôts", _number(statement.total_deposits)],
+        ["Total des transferts reçus", _number(statement.total_transfers_in)],
         ["Total des retraits", _number(statement.total_withdrawals)],
+        ["Total des transferts envoyés", _number(statement.total_transfers_out)],
         ["Solde de clôture", _number(statement.closing_balance)],
         ["Nombre d'opérations", statement.count],
         [],
-        ["Date", "Heure", "Référence", "Opération", "Dépôt", "Retrait", "Solde avant", "Solde après", "Agent"],
+        ["Date", "Heure", "Référence", "Opération", "Entrée", "Sortie", "Solde avant", "Solde après", "Agent"],
     ])
     for record in statement.transactions:
         at = timezone.localtime(record.created_at)
-        deposit = record.transaction_type == TransactionType.DEPOSIT
+        amount = _number(record.amount)
         writer.writerow([
             at.strftime("%d/%m/%Y"),
             at.strftime("%H:%M:%S"),
             record.reference,
-            record.get_transaction_type_display(),
-            _number(record.amount) if deposit else "",
-            "" if deposit else _number(record.amount),
+            _text(record.description),
+            amount if record.is_money_in else "",
+            "" if record.is_money_in else amount,
             _number(record.balance_before),
             _number(record.balance_after),
             _text(record.performed_by.get_full_name()),

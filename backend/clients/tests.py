@@ -1,3 +1,4 @@
+from django.core.cache import cache
 from rest_framework.test import APITestCase
 
 from core.testing import api_as, client_payload, make_client, make_user
@@ -97,3 +98,45 @@ class ClientTests(APITestCase):
     def test_no_delete(self):
         client = make_client(self.agent)
         self.assertEqual(api_as(self.admin).delete(f"/api/v1/clients/{client.pk}/").status_code, 405)
+
+
+class RecipientTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.agent = make_user()
+        self.sender = make_client(self.agent, first_name="Ghislain", last_name="Ade", balance="5000")
+        self.mine = make_client(self.agent, first_name="Clémence", last_name="Mensah", phone_number="90111213")
+        self.theirs = make_client(make_user(), first_name="Clémence", last_name="Lawson", phone_number="+22893445566", balance="777")
+
+    def find(self, text, user=None):
+        res = api_as(user or self.agent).get(f"/api/v1/clients/{self.sender.pk}/recipients/", {"search": text})
+        self.assertEqual(res.status_code, 200, res.data)
+        return [found["full_name"] for found in res.data]
+
+    def test_name_finds_own_clients_only(self):
+        self.assertEqual(self.find("clémence"), ["Clémence Mensah"])
+        self.assertEqual(self.find("ghislain"), [])  # nobody sends money to themselves
+        self.assertEqual(self.find(" "), [])
+        self.assertEqual(self.find("clémence", make_user(Role.ADMIN)), ["Clémence Lawson", "Clémence Mensah"])
+
+    def test_complete_number_finds_any_client_however_it_was_written(self):
+        for text in ("93 44 55 66", "+228 93 44 55 66", "0022893445566", "228-93-44-55-66"):
+            self.assertEqual(self.find(text), ["Clémence Lawson"], text)
+        self.assertEqual(self.find("+22890111213"), ["Clémence Mensah"])
+        for partial in ("93 44 55 6", "445566", "+228"):
+            self.assertEqual(self.find(partial), [], partial)
+
+    def test_never_shows_a_balance_or_a_file(self):
+        found = api_as(self.agent).get(f"/api/v1/clients/{self.sender.pk}/recipients/?search=93445566").data[0]
+        self.assertEqual(set(found), {"id", "full_name", "phone_number", "is_active"})
+
+    def test_only_for_a_client_of_the_agent(self):
+        url = f"/api/v1/clients/{self.theirs.pk}/recipients/?search=90111213"
+        self.assertEqual(api_as(self.agent).get(url).status_code, 404)
+
+    def test_numbers_cannot_be_tried_in_a_row(self):
+        for number in range(30):
+            self.find(f"900000{number:02d}")
+        url = f"/api/v1/clients/{self.sender.pk}/recipients/"
+        self.assertEqual(api_as(self.agent).get(url, {"search": "93445566"}).status_code, 429)
+        self.assertEqual(self.find("mensah"), ["Clémence Mensah"])  # names are still searchable

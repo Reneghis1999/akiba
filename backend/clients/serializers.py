@@ -47,6 +47,17 @@ class ClientSummarySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class RecipientSerializer(serializers.ModelSerializer):
+    """What may be known of a client one can send money to: never the balance."""
+
+    full_name = serializers.CharField(read_only=True)
+
+    class Meta:
+        model = Client
+        fields = ["id", "full_name", "phone_number", "is_active"]
+        read_only_fields = fields
+
+
 class ClientWriteBase(serializers.ModelSerializer):
     phone_number = serializers.CharField(max_length=20)
     email = serializers.EmailField(required=False, allow_null=True, allow_blank=True)

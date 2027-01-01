@@ -9,12 +9,13 @@ from core.params import date_param, search_filter, uuid_param
 from documents.http import pdf_response
 from documents.pdf import receipt_pdf
 
-from .models import Transaction, TransactionType
+from .models import TRANSFERS, Transaction, TransactionType
 from .serializers import (
     OperationPreviewSerializer,
     OperationSerializer,
     PreviewRequestSerializer,
     TransactionSerializer,
+    TransferSerializer,
 )
 from .services import perform_operation, preview_operation
 
@@ -29,7 +30,7 @@ IDEMPOTENCY_HEADER = OpenApiParameter(
         summary="Historique des transactions",
         parameters=[
             OpenApiParameter("search", str, description="Référence, nom ou téléphone du client"),
-            OpenApiParameter("type", str, enum=TransactionType.values),
+            OpenApiParameter("type", str, enum=[*TransactionType.values, "TRANSFER"], description="TRANSFER : envoyés et reçus"),
             OpenApiParameter("client", str, description="UUID du client"),
             OpenApiParameter("performed_by", str, description="UUID de l'agent (ADMIN)"),
             OpenApiParameter("created_after", str, description="Date de début incluse (AAAA-MM-JJ, Africa/Lome)"),
@@ -45,7 +46,7 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
 
     def get_queryset(self):
         user = self.request.user
-        qs = Transaction.objects.select_related("wallet__client", "performed_by")
+        qs = Transaction.objects.select_related("wallet__client", "counterparty_wallet__client", "performed_by")
         if not user.is_admin:
             # An agent sees the complete history of the clients in their portfolio.
             qs = qs.filter(wallet__client__created_by=user)
@@ -55,10 +56,15 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
         if search := params.get("search", "").strip():
             qs = qs.filter(search_filter(
                 search,
-                fields=["reference", "wallet__client__first_name", "wallet__client__last_name"],
+                fields=[
+                    "reference", "wallet__client__first_name", "wallet__client__last_name",
+                    "counterparty_wallet__client__first_name", "counterparty_wallet__client__last_name",
+                ],
                 phone="wallet__client__phone_number",
             ))
-        if (kind := params.get("type")) in TransactionType.values:
+        if (kind := params.get("type")) == "TRANSFER":
+            qs = qs.filter(transaction_type__in=TRANSFERS)
+        elif kind in TransactionType.values:
             qs = qs.filter(transaction_type=kind)
         if client := params.get("client"):
             qs = qs.filter(wallet__client_id=uuid_param(client, "client"))
@@ -91,14 +97,13 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
         record = self.get_object()
         return pdf_response(receipt_pdf(record), f"recu-{record.reference}.pdf")
 
-    def _operate(self, request, transaction_type: str):
-        serializer = OperationSerializer(data=request.data)
+    def _operate(self, request, transaction_type: str, serializer_class=OperationSerializer):
+        serializer = serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
         key = request.headers.get("Idempotency-Key")
         result = perform_operation(
             actor=request.user,
-            client_id=serializer.validated_data["client_id"],
-            amount=serializer.validated_data["amount"],
+            **serializer.validated_data,
             transaction_type=transaction_type,
             idempotency_key=uuid_param(key, "Idempotency-Key") if key else None,
         )
@@ -119,3 +124,12 @@ class TransactionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, views
     @action(detail=False, methods=["post"])
     def withdraw(self, request):
         return self._operate(request, TransactionType.WITHDRAWAL)
+
+    @extend_schema(
+        summary="Transfert entre deux clients",
+        description="Débite le client et crédite le bénéficiaire ensemble, sous une même référence. Renvoie le côté de l'expéditeur.",
+        request=TransferSerializer, responses={201: TransactionSerializer, 200: TransactionSerializer}, parameters=[IDEMPOTENCY_HEADER],
+    )
+    @action(detail=False, methods=["post"])
+    def transfer(self, request):
+        return self._operate(request, TransactionType.TRANSFER_OUT, TransferSerializer)

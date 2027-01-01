@@ -16,10 +16,11 @@ from users.models import Role
 LOME = ZoneInfo("Africa/Lome")
 
 
-def operate(actor, client, kind, amount, at=None):
+def operate(actor, client, kind, amount, at=None, to=None):
     """Runs the real service, optionally at a past moment."""
     run = lambda: perform_operation(  # noqa: E731
-        actor=actor, client_id=client.pk, transaction_type=kind, amount=Decimal(amount)
+        actor=actor, client_id=client.pk, transaction_type=kind, amount=Decimal(amount),
+        recipient_id=to and to.pk,
     ).transaction
     if at is None:
         return run()
@@ -57,8 +58,20 @@ class StatementTests(APITestCase):
         self.assertEqual(res.data["total_deposits"], "100000.00")
         self.assertEqual(res.data["total_withdrawals"], "25000.00")
         self.assertEqual(res.data["closing_balance"], "115000.00")
-        self.assertEqual((res.data["deposits_count"], res.data["withdrawals_count"], res.data["count"]), (1, 1, 2))
+        self.assertEqual((res.data["in_count"], res.data["out_count"], res.data["count"]), (1, 1, 2))
         self.assertEqual([t["amount"] for t in res.data["transactions"]], ["100000.00", "25000.00"])
+
+    def test_transfers_are_part_of_the_balance(self):
+        other = make_client(self.agent, first_name="Clémence", last_name="Mensah", balance="3000")
+        operate(self.agent, self.holder, "TRANSFER_OUT", "15000", to=other)
+        operate(self.agent, other, "TRANSFER_OUT", "2000", to=self.holder)
+        data = self.api.get(self.url(), self.period(0, 0)).data
+        figures = ("opening_balance", "total_in", "total_transfers_in", "total_out", "total_transfers_out", "closing_balance")
+        self.assertEqual([data[f] for f in figures], ["115500.50", "2000.00", "2000.00", "15000.00", "15000.00", "102500.50"])
+        text = self.api.get(self.url("csv/"), self.period(0, 0)).content.decode("utf-8-sig")
+        self.assertIn(";Transfert à Clémence Mensah;;15000,00;", text)
+        self.assertIn(";Transfert de Clémence Mensah;2000,00;;", text)
+        self.assertEqual(self.api.get(self.url("pdf/"), self.period(0, 0)).status_code, 200)
 
     def test_opening_is_zero_before_the_first_operation(self):
         res = self.api.get(self.url(), self.period(60, 0))
@@ -142,6 +155,14 @@ class ReceiptTests(APITestCase):
             self.assertEqual(res["Content-Type"], "application/pdf")
             self.assertIn(record.reference, res["Content-Disposition"])
             self.assertTrue(res.content.startswith(b"%PDF-"))
+
+    def test_each_client_of_a_transfer_has_their_own_receipt(self):
+        other = make_client(make_user())
+        sent = operate(self.agent, self.holder, "TRANSFER_OUT", "25000", to=other)
+        received = Transaction.objects.get(reference=sent.reference, transaction_type="TRANSFER_IN")
+        self.assertEqual(api_as(self.agent).get(self.url(sent)).status_code, 200)
+        self.assertEqual(api_as(other.created_by).get(self.url(received)).status_code, 200)
+        self.assertEqual(api_as(self.agent).get(self.url(received)).status_code, 404)
 
     def test_only_for_a_recorded_transaction_in_scope(self):
         self.assertEqual(api_as(make_user()).get(self.url()).status_code, 404)

@@ -12,6 +12,7 @@ class DailyActivitySerializer(serializers.Serializer):
     date = serializers.DateField()
     deposits = money()
     withdrawals = money()
+    transfers = money()
     count = serializers.IntegerField()
 
 
@@ -28,11 +29,17 @@ class DashboardSerializer(serializers.Serializer):
     total_transactions = serializers.IntegerField()
     total_deposits = money()
     total_withdrawals = money()
-    today_opening_balance = money(help_text="Total des wallets à minuit. Ouverture + dépôts − retraits = total_balance.")
+    total_transfers = money()
+    today_opening_balance = money(
+        help_text="Total des wallets à minuit. Ouverture + dépôts − retraits + transferts nets = total_balance."
+    )
     today_deposits = money()
     today_withdrawals = money()
     today_deposits_count = serializers.IntegerField()
     today_withdrawals_count = serializers.IntegerField()
+    today_net_transfers = money(
+        help_text="Reçus moins envoyés. Zéro pour ADMIN ; pour un agent, l'effet des transferts avec les clients d'autres agents."
+    )
     today_transactions = serializers.IntegerField()
     daily_activity = DailyActivitySerializer(many=True, help_text="14 derniers jours, du plus ancien au plus récent.")
     recent_clients = ClientSerializer(many=True)
@@ -47,11 +54,14 @@ class AgentActivitySerializer(serializers.Serializer):
     transactions_count = serializers.IntegerField()
     deposits_count = serializers.IntegerField()
     withdrawals_count = serializers.IntegerField()
+    transfers_count = serializers.IntegerField()
     deposits_total = money()
     withdrawals_total = money()
+    transfers_total = money()
     today_transactions = serializers.IntegerField()
     today_deposits = money()
     today_withdrawals = money()
+    today_transfers = money()
     last_transaction_at = serializers.DateTimeField(allow_null=True)
     last_login = serializers.DateTimeField(allow_null=True)
     daily_activity = DailyActivitySerializer(many=True)

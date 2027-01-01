@@ -13,8 +13,9 @@ from wallets.serializers import WalletSerializer
 
 from . import services
 from .models import Client
-from .selectors import clients_for
-from .serializers import ClientCreateSerializer, ClientSerializer, ClientUpdateSerializer
+from .selectors import clients_for, recipients_for
+from .serializers import ClientCreateSerializer, ClientSerializer, ClientUpdateSerializer, RecipientSerializer
+from .throttling import RecipientPhoneThrottle
 
 ORDERINGS = {"created_at", "-created_at", "last_name", "-last_name", "balance", "-balance"}
 
@@ -83,6 +84,21 @@ class ClientViewSet(
     def wallet(self, request, pk=None):
         client: Client = self.get_object()
         return Response(WalletSerializer(client.wallet).data)
+
+    @extend_schema(
+        summary="Chercher le bénéficiaire d'un transfert",
+        description=(
+            "Les clients de l'agent par nom ou par téléphone ; tout autre client AKIBA par son numéro complet seulement. "
+            "Huit résultats au plus, jamais de solde."
+        ),
+        parameters=[OpenApiParameter("search", str, required=True)],
+        responses=RecipientSerializer(many=True),
+        filters=False,
+    )
+    @action(detail=True, methods=["get"], pagination_class=None, throttle_classes=[RecipientPhoneThrottle])
+    def recipients(self, request, pk=None):
+        found = recipients_for(request.user, self.get_object(), request.query_params.get("search", ""))
+        return Response(RecipientSerializer(found, many=True).data)
 
     def _statement(self, request):
         query = StatementQuerySerializer(data=request.query_params)

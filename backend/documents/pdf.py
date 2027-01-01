@@ -1,12 +1,13 @@
 """PDF receipts and statements, drawn from recorded transactions only."""
 
 import io
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from django.utils import timezone
-from reportlab.lib.colors import HexColor, white
+from reportlab.lib.colors import Color, HexColor, white
 from reportlab.lib.enums import TA_RIGHT
 from reportlab.lib.pagesizes import A4, A5
 from reportlab.lib.styles import ParagraphStyle
@@ -17,11 +18,12 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import BaseDocTemplate, Frame, PageTemplate, Paragraph, Spacer, Table, TableStyle
 
 from core.money import NBSP, format_amount, format_fcfa
-from transactions.models import Transaction, TransactionType
+from transactions.models import TRANSFERS, Transaction, TransactionType
 
 from .services import Statement
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
+MINUS = "\u2212"
 SANS, BOLD, MONO, FALLBACK = "PlexSans", "PlexSans-SemiBold", "PlexMono", "NotoSans"
 
 INK = HexColor("#0F172A")
@@ -31,6 +33,7 @@ ROYAL = HexColor("#1E3A8A")
 GOLD = HexColor("#F2BE4B")
 BRASS = HexColor("#A16207")
 SKY = HexColor("#C3D0F2")
+BRASS_WASH = HexColor("#FBF1DC")
 
 
 @lru_cache(maxsize=1)
@@ -52,8 +55,22 @@ def _moment(value) -> str:
     return timezone.localtime(value).strftime("%d/%m/%Y à %H:%M:%S")
 
 
-def _sign(record: Transaction) -> str:
-    return "+" if record.transaction_type == TransactionType.DEPOSIT else "\u2212"
+@dataclass(frozen=True)
+class _Kind:
+    title: str
+    amount_label: str
+    term: str
+    colour: Color
+    label_colour: Color
+
+
+# Same colours as on screen. A transfer is ink: no cash changes hands.
+KINDS = {
+    TransactionType.DEPOSIT: _Kind("dépôt", "Montant déposé", "Dépôt", ROYAL, SKY),
+    TransactionType.WITHDRAWAL: _Kind("retrait", "Montant retiré", "Retrait", BRASS, BRASS_WASH),
+    TransactionType.TRANSFER_OUT: _Kind("transfert", "Montant envoyé", "Transfert envoyé", INK, SKY),
+    TransactionType.TRANSFER_IN: _Kind("transfert", "Montant reçu", "Transfert reçu", INK, SKY),
+}
 
 
 def _draw_brand(c: Canvas, x: float, y: float, size: float = 9 * mm) -> None:
@@ -88,10 +105,10 @@ def _set_fitting_font(c: Canvas, text: str, font: str, size: float, width: float
 
 
 def _draw_equation(c: Canvas, x: float, y: float, width: float, terms: list[tuple], *, size: float) -> None:
-    """Balance check in one row: before, movement(s), after. ``terms`` are (operator, label, value, colour)."""
+    """Balance check in one row: before, movement(s), after. ``terms`` are (operator, label, value, colour, note)."""
     gap = 7 * mm
     column = (width - gap * (len(terms) - 1)) / len(terms)
-    for index, (operator, label, value, colour) in enumerate(terms):
+    for index, (operator, label, value, colour, note) in enumerate(terms):
         left = x + index * (column + gap)
         if operator:
             c.setFillColor(INK_SOFT)
@@ -109,6 +126,10 @@ def _draw_equation(c: Canvas, x: float, y: float, width: float, terms: list[tupl
         text = format_amount(value)
         _set_fitting_font(c, text, BOLD, size, column)
         c.drawString(left, y - 7 * mm - size * 0.35, text)
+        if note:
+            c.setFillColor(INK_SOFT)
+            _set_fitting_font(c, note, SANS, 7.5, column)
+            c.drawString(left, y - 12.5 * mm, note)
 
 
 # --------------------------------------------------------------- receipt
@@ -121,31 +142,29 @@ def receipt_pdf(record: Transaction) -> bytes:
     page_width, page_height = A5
     margin = 13 * mm
     width = page_width - 2 * margin
-    deposit = record.transaction_type == TransactionType.DEPOSIT
-    kind = "dépôt" if deposit else "retrait"
-    colour = ROYAL if deposit else BRASS
+    kind = KINDS[record.transaction_type]
     client = record.wallet.client
 
     c = Canvas(buffer, pagesize=A5)
     c.setTitle(f"Reçu {record.reference}")
     c.setAuthor("AKIBA")
-    c.setSubject(f"Reçu de {kind}")
+    c.setSubject(f"Reçu de {kind.title}")
 
     top = page_height - margin
     _draw_brand(c, margin, top)
     c.setFillColor(INK)
     c.setFont(BOLD, 14)
-    c.drawRightString(page_width - margin, top - 4.5 * mm - 1, f"Reçu de {kind}")
+    c.drawRightString(page_width - margin, top - 4.5 * mm - 1, f"Reçu de {kind.title}")
     c.setFillColor(INK_SOFT)
     c.setFont(MONO, 8.5)
     c.drawRightString(page_width - margin, top - 9.6 * mm, record.reference)
 
     y = top - 17 * mm
-    c.setFillColor(colour)
+    c.setFillColor(kind.colour)
     c.rect(margin, y - 25 * mm, width, 25 * mm, stroke=0, fill=1)
-    c.setFillColor(SKY if deposit else HexColor("#FBF1DC"))
+    c.setFillColor(kind.label_colour)
     c.setFont(SANS, 9)
-    c.drawString(margin + 6 * mm, y - 8 * mm, "Montant déposé" if deposit else "Montant retiré")
+    c.drawString(margin + 6 * mm, y - 8 * mm, kind.amount_label)
     c.setFillColor(white)
     amount = format_fcfa(record.amount)
     _set_fitting_font(c, amount, BOLD, 26, width - 12 * mm)
@@ -153,15 +172,23 @@ def receipt_pdf(record: Transaction) -> bytes:
 
     y -= 34 * mm
     _draw_equation(c, margin, y, width, [
-        ("", "Solde avant (FCFA)", record.balance_before, None),
-        (_sign(record), "Dépôt" if deposit else "Retrait", record.amount, colour),
-        ("=", "Solde après (FCFA)", record.balance_after, None),
+        ("", "Solde avant (FCFA)", record.balance_before, None, None),
+        ("+" if record.is_money_in else MINUS, kind.term, record.amount, ROYAL if record.is_money_in else BRASS, None),
+        ("=", "Solde après (FCFA)", record.balance_after, None, None),
     ], size=14)
 
     y -= 19 * mm
+    other_side = []
+    if record.transaction_type in TRANSFERS:
+        other = record.counterparty
+        other_side = [(
+            "Expéditeur" if record.is_money_in else "Bénéficiaire",
+            f"{other.full_name}, tél. finissant par {other.phone_number[-4:]}", BOLD, 10,
+        )]
     rows = [
         ("Client", client.full_name, BOLD, 10),
         ("Téléphone", client.phone_number, SANS, 10),
+        *other_side,
         ("Wallet", str(record.wallet_id), MONO, 8),
         ("Date et heure", _moment(record.created_at), SANS, 10),
         ("Agent", record.performed_by.get_full_name(), SANS, 10),
@@ -222,7 +249,10 @@ def statement_pdf(statement: Statement) -> bytes:
     width = page_width - 2 * margin
     client = statement.client
     period = f"Du {statement.date_from:%d/%m/%Y} au {statement.date_to:%d/%m/%Y}"
-    first_top = 74 * mm
+    first_top = 76 * mm
+
+    def part(transfers) -> str | None:
+        return f"dont transferts {format_amount(transfers)}" if transfers else None
 
     def footer(c: Canvas):
         c.setFillColor(INK_SOFT)
@@ -257,12 +287,12 @@ def statement_pdf(statement: Statement) -> bytes:
         c.setLineWidth(0.8)
         c.line(margin, y + 1 * mm, page_width - margin, y + 1 * mm)
         _draw_equation(c, margin, y - 6 * mm, width, [
-            ("", "Solde d'ouverture (FCFA)", statement.opening_balance, None),
-            ("+", f"Dépôts ({statement.deposits_count})", statement.total_deposits, ROYAL),
-            ("\u2212", f"Retraits ({statement.withdrawals_count})", statement.total_withdrawals, BRASS),
-            ("=", "Solde de clôture (FCFA)", statement.closing_balance, None),
+            ("", "Solde d'ouverture (FCFA)", statement.opening_balance, None, None),
+            ("+", f"Entrées ({statement.in_count})", statement.total_in, ROYAL, part(statement.total_transfers_in)),
+            (MINUS, f"Sorties ({statement.out_count})", statement.total_out, BRASS, part(statement.total_transfers_out)),
+            ("=", "Solde de clôture (FCFA)", statement.closing_balance, None, None),
         ], size=14)
-        c.line(margin, y - 19 * mm, page_width - margin, y - 19 * mm)
+        c.line(margin, y - 21 * mm, page_width - margin, y - 21 * mm)
         footer(c)
         c.restoreState()
 
@@ -281,32 +311,33 @@ def statement_pdf(statement: Statement) -> bytes:
     head = ParagraphStyle("head", parent=body, textColor=INK_SOFT, fontSize=8)
     head_right = ParagraphStyle("head-right", parent=head, alignment=TA_RIGHT)
 
-    def agent_cell(name: str) -> Paragraph:
-        return Paragraph(f'<font name="{_font_for(name, SANS)}">{escape(name)}</font>', body)
+    def cell(text: str) -> Paragraph:
+        return Paragraph(f'<font name="{_font_for(text, SANS)}">{escape(text)}</font>', body)
 
     rows = [[
-        Paragraph("Date", head), Paragraph("Référence", head), Paragraph("Agent", head),
-        Paragraph("Dépôt", head_right), Paragraph("Retrait", head_right), Paragraph("Solde", head_right),
+        Paragraph("Date", head), Paragraph("Référence", head), Paragraph("Opération", head), Paragraph("Agent", head),
+        Paragraph("Entrée", head_right), Paragraph("Sortie", head_right), Paragraph("Solde", head_right),
     ]]
     for record in statement.transactions:
-        deposit = record.transaction_type == TransactionType.DEPOSIT
         amount = format_amount(record.amount)
         rows.append([
             timezone.localtime(record.created_at).strftime(f"%d/%m/%Y{NBSP}%H:%M"),
             record.reference,
-            agent_cell(record.performed_by.get_full_name()),
-            amount if deposit else "",
-            "" if deposit else amount,
+            cell(record.description),
+            cell(record.performed_by.get_full_name()),
+            amount if record.is_money_in else "",
+            "" if record.is_money_in else amount,
             format_amount(record.balance_after),
         ])
 
-    table = Table(rows, colWidths=[30 * mm, 35 * mm, width - 146 * mm, 27 * mm, 27 * mm, 27 * mm], repeatRows=1)
+    table = Table(rows, colWidths=[28 * mm, 28 * mm, 30 * mm, width - 155 * mm, 23 * mm, 23 * mm, 23 * mm], repeatRows=1)
     table.setStyle(TableStyle([
         ("FONT", (0, 1), (-1, -1), SANS, 8.5),
         ("FONT", (1, 1), (1, -1), MONO, 7.8),
-        ("FONT", (5, 1), (5, -1), BOLD, 8.5),
+        ("FONT", (6, 1), (6, -1), BOLD, 8.5),
         ("TEXTCOLOR", (0, 1), (-1, -1), INK),
-        ("ALIGN", (3, 0), (-1, -1), "RIGHT"),
+        ("ALIGN", (4, 0), (-1, -1), "RIGHT"),
+        ("LEFTPADDING", (4, 0), (-1, -1), 2),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("LINEBELOW", (0, 0), (-1, 0), 0.8, INK),
         ("LINEBELOW", (0, 1), (-1, -1), 0.4, LINE),

@@ -57,6 +57,34 @@ class DashboardTests(APITestCase):
             ["40000.00", "5000.00", "1500.00", "43500.00"],
         )
 
+    def test_transfers_are_counted_once_and_keep_the_day_balanced(self):
+        mine, mine_too = (make_client(self.agent, balance="10000") for _ in range(2))
+        theirs = make_client(self.other, balance="10000")
+
+        def send(actor, sender, recipient, amount):
+            perform_operation(
+                actor=actor, client_id=sender.pk, recipient_id=recipient.pk, transaction_type="TRANSFER_OUT", amount=Decimal(amount)
+            )
+
+        before = api_as(self.admin).get("/api/v1/dashboard/").data
+        send(self.agent, mine, mine_too, "1000")  # inside one portfolio
+        send(self.agent, mine, theirs, "4000")  # leaves it
+        send(self.other, theirs, mine, "500")  # enters it
+
+        after = api_as(self.admin).get("/api/v1/dashboard/").data
+        for unchanged in ("total_balance", "today_deposits", "today_withdrawals", "today_opening_balance"):
+            self.assertEqual(after[unchanged], before[unchanged], unchanged)
+        self.assertEqual((after["today_net_transfers"], after["total_transfers"]), ("0.00", "5500.00"))
+        self.assertEqual(after["total_transactions"], before["total_transactions"] + 3)
+
+        data = api_as(self.agent).get("/api/v1/dashboard/").data
+        self.assertEqual((data["today_net_transfers"], data["total_transfers"]), ("-3500.00", "5500.00"))
+        self.assertEqual((data["today_opening_balance"], data["total_balance"]), ("0.00", "17250.00"))
+        self.assertEqual((data["daily_activity"][-1]["transfers"], data["daily_activity"][-1]["count"]), ("5500.00", 7))
+
+        activity = api_as(self.admin).get(f"/api/v1/users/{self.agent.pk}/activity/").data
+        self.assertEqual((activity["transfers_count"], activity["transfers_total"]), (2, "5000.00"))
+
     def test_query_count_is_bounded(self):
         api = api_as(self.admin)
         with self.assertNumQueries(7):

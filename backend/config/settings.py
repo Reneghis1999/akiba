@@ -207,6 +207,7 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "login": os.getenv("AKIBA_LOGIN_THROTTLE", "10/min"),
         "login_server": os.getenv("AKIBA_LOGIN_SERVER_THROTTLE", "60/min"),
+        "recipient_phone": os.getenv("AKIBA_RECIPIENT_PHONE_THROTTLE", "30/min"),
     },
     "COERCE_DECIMAL_TO_STRING": True,
 }
